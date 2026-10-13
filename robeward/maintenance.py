@@ -32,7 +32,30 @@ def clean_staging(config: Config, max_age_s: float = STAGING_MAX_AGE_S) -> int:
     return removed
 
 
+def purge_old_trash(config: Config) -> int:
+    """Permanently delete patterns trashed more than `trash_retention_days` ago
+    (no-op when the setting is 0). Returns the count."""
+    days = config.trash_retention_days
+    if not days or days <= 0:
+        return 0
+    from robeward.db import connect
+    from robeward.models import patterns
+
+    conn = connect(config.db_path)
+    try:
+        return patterns.purge_trash(conn, config, older_than_days=days)
+    finally:
+        conn.close()
+
+
 def on_startup(config: Config) -> None:
     n = clean_staging(config)
     if n:
         log.info("Removed %d stale staging uploads", n)
+    try:
+        n = purge_old_trash(config)
+    except Exception:
+        log.exception("Could not purge old trash")
+    else:
+        if n:
+            log.info("Permanently deleted %d patterns from the trash", n)
