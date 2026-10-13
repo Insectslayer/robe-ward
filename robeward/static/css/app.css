@@ -214,6 +214,7 @@ td.num, th.num { text-align: end; font-variant-numeric: tabular-nums; }
   background: var(--accent-soft);
   margin-block-end: 1rem;
 }
+.flash-bar { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
 .flash.error { background: color-mix(in srgb, var(--danger) 15%, var(--surface)); }
 
 dialog {

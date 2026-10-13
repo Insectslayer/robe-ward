@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Trash") }} · {{ _("Robe Ward") }}{% endblock %}
+{% block scripts %}<link rel="stylesheet" href="{{ url_for('static', path='css/settings.css') }}">{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ _("Trash") }}</h1>
+  {% if patterns %}
+    <details class="confirm confirm-end">
+      <summary class="button danger">{{ _("Empty trash…") }}</summary>
+      <div class="confirm-panel card">
+        <p>{{ ngettext("Permanently delete %(num)s pattern and its files? This can’t be undone.", "Permanently delete all %(num)s patterns and their files? This can’t be undone.", patterns|length) }}</p>
+        <form method="post" action="/trash/empty" class="inline-form">
+          <button type="submit" class="danger">{{ _("Empty trash") }}</button>
+        </form>
+      </div>
+    </details>
+  {% endif %}
+</div>
+
+{% if config.trash_retention_days > 0 %}
+  <p class="hint">{{ ngettext("Patterns are deleted permanently %(num)s day after they were moved to the trash.", "Patterns are deleted permanently %(num)s days after they were moved to the trash.", config.trash_retention_days) }}</p>
+{% endif %}
+
+{% if patterns %}
+  <ul class="trash-list">
+    {% for p in patterns %}
+      <li class="card trash-item" id="pattern-{{ p.id }}">
+        <img src="/patterns/{{ p.id }}/cover.webp?v={{ p.updated_at }}" alt="" loading="lazy" width="60" height="80">
+        <div class="trash-text">
+          <strong class="break">{{ p.name }}</strong>
+          {% if p.designer %}<span class="muted">· {{ p.designer }}</span>{% endif %}
+          <div class="muted small">{{ _("Deleted %(date)s", date=p.deleted_at|date) }}</div>
+        </div>
+        <div class="actions">
+          <form method="post" action="/patterns/{{ p.id }}/restore" class="inline-form">
+            <input type="hidden" name="next" value="/trash">
+            <button type="submit" class="small">{{ _("Restore") }}</button>
+          </form>
+          <details class="confirm confirm-end">
+            <summary class="button small danger">{{ _("Delete permanently…") }}</summary>
+            <div class="confirm-panel card">
+              <p>{{ _("Permanently delete “%(name)s” and its files? This can’t be undone.", name=p.name) }}</p>
+              <form method="post" action="/patterns/{{ p.id }}/purge" class="inline-form">
+                <button type="submit" class="danger">{{ _("Delete permanently") }}</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="empty-state card">
+    <p>{{ _("The trash is empty.") }}</p>
+  </div>
+{% endif %}
+{% endblock %}

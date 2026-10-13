@@ -379,12 +379,30 @@ A **Settings → Lists** page with one tab per vocabulary: garment types, audien
 also allow adding, renaming and reordering sizes; deleting a size that is in use requires confirmation
 and removes it from those patterns and their charts.
 
+Details (as implemented):
+
+- Usage counts include patterns in the trash (deleting/merging affects them too).
+- Names are unique per list, compared case- and diacritic-insensitively against every other
+  entry's display name and, for built-ins that aren't renamed, their names in all locales. Renaming a
+  built-in to its default name clears the override; **Reset to default name** does the same.
+- Hide/show is offered for every entry (not only built-ins); hidden entries stay on patterns.
+- **Merge** is offered for tags and measurement types, not size systems (sizes are system-specific).
+  Merging a *built-in* source moves its references and then **hides** it, since built-ins can't be
+  deleted. Measurement-type merges keep the target's value where a size has values for both.
+- A size system keeps at least one size (otherwise seeding would re-create a built-in's sizes).
+- Tag renames/merges/deletes re-index only the affected patterns; `updated_at` is not changed.
+- Confirmations are inline expandable panels (`<details>`), so the pages need no JavaScript.
+
 ### 6.8 Delete, trash and restore
 
 - **Delete** sets `deleted_at`. The pattern disappears from the library and search; its files stay on disk.
 - **Trash page** lists deleted patterns with **Restore** and **Delete permanently**, plus **Empty trash**.
 - Permanent deletion removes DB rows and the `library/<pattern_id>/` directory and thumbnail cache.
 - If `trash_retention_days > 0`, items older than that are purged at startup.
+- Deleting from the detail page redirects to the library with a "moved to the trash" message and an
+  **Undo** button. Flash messages travel in a short-lived cookie holding only a message key and a
+  numeric id; the text is translated when the next page renders.
+- Only patterns in the trash can be purged (`POST /patterns/{id}/purge` returns 404 otherwise).
 
 ## 7. Routes
 
@@ -415,11 +433,16 @@ HTML pages (full page or htmx partial depending on the `HX-Request` header):
 | GET | `/suggest/{vocab}` | Autocomplete for designer, tag kinds, size systems, measurement types. |
 | POST | `/size-systems` | Create a custom size system inline from the pattern form (JSON). |
 | GET | `/about` | Version, offline statement, third-party licenses. |
-| GET | `/settings/lists/{vocab}` | Vocabulary management. |
+| GET | `/settings/lists/{vocab}` | Vocabulary management; `vocab` is `garment_type`, `audience`, `general`, `size_system` or `measurement_type`. |
 | POST | `/settings/lists/{vocab}` | Create entry. |
-| POST | `/settings/lists/{vocab}/{id}` | Rename, hide/show, reorder. |
+| POST | `/settings/lists/{vocab}/{id}` | `action` = `rename`, `reset_name`, `hide`, `show`, `up` or `down`. |
 | POST | `/settings/lists/{vocab}/{id}/merge` | Merge into another entry. |
 | POST | `/settings/lists/{vocab}/{id}/delete` | Delete entry. |
+| GET | `/settings`, `/settings/lists` | Redirect to the first list. |
+| GET | `/settings/lists/size_system/{id}` | Sizes of a size system. |
+| POST | `/settings/lists/size_system/{id}/sizes` | Add sizes (comma-separated labels). |
+| POST | `/settings/lists/size_system/{id}/sizes/{size_id}` | Rename or reorder a size. |
+| POST | `/settings/lists/size_system/{id}/sizes/{size_id}/delete` | Delete a size. |
 | GET | `/i18n/{locale}.json` | Client-side message catalog for Alpine components (§9). |
 
 Mutating requests are POST-only. Because there is no authentication, the server checks the

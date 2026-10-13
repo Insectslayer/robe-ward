@@ -11,6 +11,7 @@ from starlette.responses import HTMLResponse
 
 from robeward import i18n
 from robeward.i18n_js import JS_MESSAGES, JS_PLURALS
+from robeward.web import flash
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
@@ -48,6 +49,12 @@ def render(request: Request, template: str, context: dict[str, Any] | None = Non
     }
     if context:
         ctx.update(context)
-    return request.app.state.templates.TemplateResponse(
+    # One-shot flash (robeward.web.flash): shown and cleared by the next full page.
+    pending = None if ctx["is_htmx"] else flash.peek(request)
+    ctx.setdefault("flash", pending)
+    response = request.app.state.templates.TemplateResponse(
         request, template, ctx, status_code=status_code, headers=headers
     )
+    if pending:
+        flash.clear(response)
+    return response

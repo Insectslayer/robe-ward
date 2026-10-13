@@ -388,10 +388,12 @@ def template_context(conn: sqlite3.Connection, config: Config, state: FormState,
     for s in sizes.list_systems(conn, include_hidden=True):
         if s["id"] not in shown_ids and any(z["id"] in selected for z in s["sizes"]):
             systems.append(s)
-    mtypes = sizes.list_measurement_types(conn)
+    used = {int(k.split("-")[1]) for k in state.chart}
+    # Hidden measurement types stay available if the pattern's chart uses them.
+    mtypes = [m for m in sizes.list_measurement_types(conn, include_hidden=True)
+              if not m["is_hidden"] or m["id"] in used or m["id"] in state.chart_columns]
     columns = state.chart_columns
     if not columns:
-        used = {int(k.split("-")[1]) for k in state.chart}
         columns = [m["id"] for m in mtypes if m["id"] in used]
     defaults = sizes.default_chart_columns(conn, [])
     height = [m["id"] for m in mtypes if m["slug"] == "height"]

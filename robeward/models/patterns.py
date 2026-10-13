@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import asdict, dataclass, fields
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from robeward import search, storage
@@ -185,3 +186,21 @@ def purge_pattern(conn: sqlite3.Connection, config: Config, pattern_id: int) -> 
         search.remove_from_index(conn, pattern_id)
         ft.delete_after.append(storage.pattern_dir(config, pattern_id))
         ft.thumbs_after.extend(file_ids)
+
+
+def purge_trash(conn: sqlite3.Connection, config: Config,
+                older_than_days: int | None = None) -> int:
+    """Permanently delete trashed patterns (all, or those trashed more than
+    `older_than_days` days ago). Each pattern is purged in its own transaction.
+    Returns the number purged."""
+    sql = "SELECT id FROM patterns WHERE deleted_at IS NOT NULL"
+    args: list = []
+    if older_than_days is not None:
+        cutoff = (datetime.now(UTC) - timedelta(days=older_than_days)).isoformat(
+            timespec="seconds")
+        sql += " AND deleted_at < ?"
+        args.append(cutoff)
+    ids = [r[0] for r in conn.execute(sql, args)]
+    for pid in ids:
+        purge_pattern(conn, config, pid)
+    return len(ids)
