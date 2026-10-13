@@ -130,8 +130,9 @@ def test_create_size_system(conn):
     system = sizes.get_system(conn, sid)
     assert system["display_name"] == "Named Clothing"
     assert [s["label"] for s in system["sizes"]] == ["0", "2", "4"]
-    for name, labels, field in [("named clothing", ["1"], "name"), ("EU WOMEN", ["1"], "name"),
-                                ("X", [], "sizes"), ("Y", ["a", "A"], "sizes"), ("", ["1"], "name")]:
+    bad = [("named clothing", ["1"], "name"), ("EU WOMEN", ["1"], "name"),
+           ("X", [], "sizes"), ("Y", ["a", "A"], "sizes"), ("", ["1"], "name")]
+    for name, labels, field in bad:
         with pytest.raises(ValidationError) as exc, transaction(conn):
             sizes.create_size_system(conn, name, labels)
         assert exc.value.field == field
