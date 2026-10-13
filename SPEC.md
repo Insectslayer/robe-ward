@@ -106,7 +106,8 @@ open_browser = true      # open the UI on `serve`
 trash_retention_days = 0 # 0 = never auto-purge
 language = "auto"        # "auto" = negotiate from Accept-Language; or a locale code, e.g. "en"
 currency = "EUR"         # default currency for new patterns
-projector_port = 0       # 0 = serve Pattern Projector under /projector/; else on this port (§8)
+projector_port = 0       # 0 = serve Pattern Projector under /projector/; reserved, see §8
+projector_dir = ""       # Pattern Projector build; empty = robeward/static/projector
 ```
 
 ## 5. Data model
@@ -442,6 +443,14 @@ Ward bundles a local build so projection works with no internet access.
 - **Serving:** mounted at `/projector/` (the build sets the upstream base path accordingly). If the
   upstream build can't be served under a sub-path, the app serves it on a second local port instead
   (`projector_port` in the config); either way it stays a stable, same-machine origin.
+  *Implementation note:* upstream (Next.js 13, next-intl) builds as a static export with
+  `basePath: "/projector"` after small build-time patches (the next-intl middleware is replaced by
+  `generateStaticParams`, the service worker and web manifest are dropped), so the second port
+  isn't needed and `projector_port` is unused. Robe Ward redirects locale-less projector URLs
+  (`/projector/`, `/projector/calibrate`) to the upstream locale closest to the request's, and
+  "Project" opens `/projector/<locale>/calibrate`. `/projector/` responses have their own CSP:
+  Next.js emits inline scripts, which are allowed by their per-page SHA-256 hashes (computed when
+  served), plus inline styles; everything else stays `'self'` and frames are blocked.
 - **Manual loading (v1):** upstream can't receive a file from another page, so there is no automatic
   hand-off. "Project" on a file:
   1. opens the local Pattern Projector in a new tab;
@@ -456,6 +465,10 @@ Ward bundles a local build so projection works with no internet access.
 - **Offline audit:** the build script fails if the export references external hosts (scan for
   `http(s)://` in emitted HTML/JS/CSS, allowlisting license/comment text), and upstream analytics or
   telemetry must be disabled or patched out.
+  The script removes Google Analytics, the Buy Me a Coffee widget and YouTube embeds, builds with
+  Next.js telemetry off, and allowlists only hosts that appear as plain links or namespace strings;
+  any external URL in a resource position (`src=`, `<link href=`, CSS `url()`) fails the audit.
+  It needs git and Node.js ≥ 18 (upstream's vendored Yarn release is run with `node`).
 - Projector calibration data is stored by Pattern Projector itself in the browser's local storage,
   which is per-origin; keep the Robe Ward origin (host + port) stable so calibration is not lost.
 - Respect the upstream license; keep its LICENSE file and attribution in the build output and the
