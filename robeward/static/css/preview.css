@@ -1,0 +1,165 @@
+/* PDF preview page (templates/files/preview.html, static/js/preview.js). */
+
+/* The viewer fills the window below the site header; the footer is hidden on this page. */
+body:has(.preview-main) { block-size: 100dvh; min-block-size: 0; overflow: hidden; }
+body:has(.preview-main) .site-footer { display: none; }
+
+.preview-main {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.preview {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+}
+
+.preview-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  min-inline-size: 0;
+  flex: 1 1 18rem;
+}
+.preview-name { font-size: 1.1rem; margin: 0; }
+.back-link { max-inline-size: 16rem; }
+
+.preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.control-group { display: flex; align-items: center; gap: 0.35rem; }
+.icon-button {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem; /* touch target */
+  justify-content: center;
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0.25rem 0.5rem;
+}
+.page-field { margin: 0; font-weight: normal; }
+.page-input {
+  inline-size: 3.5rem !important;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.page-total { white-space: nowrap; color: var(--muted); }
+.zoom-level {
+  min-inline-size: 3.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.preview-actions { margin-inline-start: auto; }
+
+.preview-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+}
+
+.thumb-strip {
+  flex: 0 0 auto;
+  inline-size: 11rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface-2);
+  border-inline-end: 1px solid var(--border);
+  padding: 0.5rem;
+}
+.thumb-strip ol { display: flex; flex-direction: column; gap: 0.5rem; }
+.thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  inline-size: 100%;
+  padding: 0.35rem;
+  min-block-size: 0;
+  background: transparent;
+  border: 2px solid transparent;
+}
+.thumb img {
+  inline-size: 100%;
+  block-size: auto;
+  background: #fff;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+}
+.thumb[aria-current="page"] { border-color: var(--accent); background: var(--accent-soft); }
+.thumb-num { font-size: 0.8rem; color: var(--muted); }
+
+.viewer {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  position: relative;
+  overflow: auto;
+  padding: 16px; /* PANE_PADDING in preview.js */
+  background: color-mix(in srgb, var(--surface-2) 70%, var(--border));
+  touch-action: pan-x pan-y; /* pinch zoom is handled by preview.js */
+  overscroll-behavior: contain;
+}
+.viewer:focus-visible { outline-offset: -3px; }
+.page-box {
+  position: relative;
+  margin-inline: auto;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+}
+.page-box canvas { position: absolute; display: block; }
+.page-box .page-canvas { inset: 0; inline-size: 100%; block-size: 100%; }
+
+.viewer-status {
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.viewer-status[hidden] { display: none; }
+.viewer-status.error { color: var(--danger); }
+
+.preview-keys { margin: 0; padding: 0.25rem 0.75rem; border-block-start: 1px solid var(--border); }
+
+/* Narrow screens and portrait tablets: thumbnails become a horizontal strip below. */
+@media (max-width: 50rem) {
+  .preview-body { flex-direction: column-reverse; }
+  .thumb-strip {
+    inline-size: auto;
+    block-size: 7.5rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-inline-end: 0;
+    border-block-start: 1px solid var(--border);
+  }
+  .thumb-strip ol { flex-direction: row; block-size: 100%; }
+  .thumb-strip li { flex: 0 0 auto; block-size: 100%; }
+  .thumb { block-size: 100%; inline-size: auto; }
+  .thumb img { inline-size: auto; block-size: calc(100% - 1.2rem); }
+  .preview-actions { margin-inline-start: 0; }
+  .preview-keys { display: none; }
+}
+
+@media (hover: none) {
+  .preview-keys { display: none; }
+}

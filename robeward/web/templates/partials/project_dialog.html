@@ -1,0 +1,43 @@
+{# "Project" dialog (SPEC §8). Include once per page together with js/projector.js; any
+   button.js-project with data-file-id, data-file-name, data-file-role and data-file-path
+   opens it (and the local Pattern Projector in a new tab, when it's built). #}
+{% set proj = projector_status(config) %}
+<div x-data="projectDialog" class="project-dialog-root"
+     data-built="{{ 'true' if proj.built else 'false' }}"
+     data-projector-url="{{ proj.url(locale) }}">
+  <dialog x-ref="dialog" class="project-dialog" aria-labelledby="project-dialog-title">
+    <h2 id="project-dialog-title">{{ _("Project with Pattern Projector") }}</h2>
+    <p class="project-file">
+      <strong class="break" x-text="name"></strong>
+      <span class="chip" x-text="role"></span>
+    </p>
+
+    {% if proj.built %}
+      <p>{{ _("Pattern Projector opens in a new tab. Load this file there with its own “Open file” button.") }}</p>
+      <p class="flash error" x-show="blocked">{{ _("The new tab was blocked by the browser.") }}
+        <a :href="projectorUrl" target="robeward-projector">{{ _("Open Pattern Projector") }}</a></p>
+    {% else %}
+      <div class="flash">
+        <p>{{ _("Pattern Projector isn't installed yet. Run this once in the Robe Ward folder on the server computer (it needs git and Node.js and downloads Pattern Projector from the internet), then reload this page:") }}</p>
+        <pre class="command"><code>{{ projector_build_command }}</code></pre>
+      </div>
+    {% endif %}
+
+    <h3>{{ _("Get the file") }}</h3>
+    <p class="hint">{{ _("On a tablet or another device, download the file and pick it from your downloads.") }}</p>
+    <p><a class="button" :href="downloadUrl" download>{{ _("Download") }}</a></p>
+    <label for="project-path">{{ _("Path on the server computer") }}</label>
+    <div class="copy-row">
+      <input id="project-path" type="text" readonly x-ref="path" :value="path" @focus="selectPath">
+      <button type="button" @click="copyPath">{{ _("Copy path") }}</button>
+    </div>
+    <p class="hint" role="status" x-text="copyMessage"></p>
+
+    <div class="actions dialog-actions">
+      {% if proj.built %}
+        <a class="button" :href="projectorUrl" target="robeward-projector">{{ _("Open Pattern Projector") }}</a>
+      {% endif %}
+      <button type="button" class="primary" @click="close">{{ _("Close") }}</button>
+    </div>
+  </dialog>
+</div>

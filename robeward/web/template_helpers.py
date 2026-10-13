@@ -8,7 +8,7 @@ from babel import Locale
 from markdown_it import MarkdownIt
 from markupsafe import Markup
 
-from robeward import pdf, vocab
+from robeward import pdf, projector, storage, vocab
 from robeward.i18n import PSEUDO_LOCALE
 
 
@@ -59,6 +59,11 @@ def paper_size(row) -> str:
     return pdf.paper_size_name(row["page_width_mm"], row["page_height_mm"])
 
 
+def file_abspath(config, row) -> str:
+    """Absolute path of a stored pattern file on the server machine."""
+    return str(storage.library_file(config, row["stored_path"]))
+
+
 def install(env) -> None:
     env.filters["markdown"] = render_markdown
     env.filters["paper_size"] = paper_size
@@ -66,3 +71,6 @@ def install(env) -> None:
     env.filters["file_role"] = file_role_name
     env.globals["FILE_ROLES"] = list(vocab.FILE_ROLES)
     env.globals["locale_display_name"] = locale_display_name
+    env.globals["projector_status"] = projector.status
+    env.globals["file_abspath"] = file_abspath
+    env.globals["projector_build_command"] = projector.BUILD_COMMAND

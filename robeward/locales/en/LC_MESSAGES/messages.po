@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Robe Ward VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-14 00:38+0200\n"
+"POT-Creation-Date: 2026-10-14 00:44+0200\n"
 "PO-Revision-Date: 2026-10-13 23:59+0200\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: robeward/i18n_js.py:13
+#: robeward/i18n_js.py:13 robeward/web/templates/files/preview.html:75
 msgid "Loading…"
 msgstr ""
 
@@ -107,70 +107,92 @@ msgstr ""
 msgid "Same file as %(path)s in this import."
 msgstr ""
 
-#: robeward/i18n_js.py:40
+#: robeward/i18n_js.py:37
+msgid "The PDF could not be displayed. Use “Open PDF” to view it in the browser."
+msgstr ""
+
+#: robeward/i18n_js.py:38
+#, fuzzy, python-format
+msgid "This page could not be displayed."
+msgstr ""
+
+#: robeward/i18n_js.py:39 robeward/web/templates/files/preview.html:63
+#, python-format
+msgid "Page %(num)s"
+msgstr ""
+
+#: robeward/i18n_js.py:41
+msgid "Path copied."
+msgstr ""
+
+#: robeward/i18n_js.py:42
+msgid "Couldn't copy automatically. The path is selected: copy it with Ctrl+C (⌘C on a Mac)."
+msgstr ""
+
+#: robeward/i18n_js.py:47
 #, python-format
 msgid "%(count)s file"
 msgid_plural "%(count)s files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:41
+#: robeward/i18n_js.py:48
 #, python-format
 msgid "%(count)s file will be deleted when you save."
 msgid_plural "%(count)s files will be deleted when you save."
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:44
+#: robeward/i18n_js.py:51
 #, fuzzy, python-format
 msgid "%(count)s file uploaded."
 msgid_plural "%(count)s files uploaded."
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:45
+#: robeward/i18n_js.py:52
 #, fuzzy, python-format
 msgid "%(count)s file was skipped."
 msgid_plural "%(count)s files were skipped."
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:46
+#: robeward/i18n_js.py:53
 #, python-format
 msgid "%(included)s of %(count)s file included"
 msgid_plural "%(included)s of %(count)s files included"
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:47
+#: robeward/i18n_js.py:54
 #, python-format
 msgid "%(count)s file is a duplicate and excluded."
 msgid_plural "%(count)s files are duplicates and excluded."
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:49
+#: robeward/i18n_js.py:56
 #, fuzzy, python-format
 msgid "%(count)s row selected"
 msgid_plural "%(count)s rows selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:50
+#: robeward/i18n_js.py:57
 #, fuzzy, python-format
 msgid "Import %(count)s pattern"
 msgid_plural "Import %(count)s patterns"
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:51
+#: robeward/i18n_js.py:58
 #, fuzzy, python-format
 msgid "%(count)s pattern imported."
 msgid_plural "%(count)s patterns imported."
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:52
+#: robeward/i18n_js.py:59
 #, python-format
 msgid "%(count)s pattern could not be imported."
 msgid_plural "%(count)s patterns could not be imported."
@@ -704,12 +726,14 @@ msgstr ""
 msgid "Choose an entry to merge into."
 msgstr ""
 
-#: robeward/web/templates/about.html:2 robeward/web/templates/about.html:5
+#: robeward/web/templates/about.html:2 robeward/web/templates/about.html:8
 #: robeward/web/templates/base.html:7 robeward/web/templates/base.html:18
-#: robeward/web/templates/base.html:49 robeward/web/templates/import.html:26
-#: robeward/web/templates/library.html:6
+#: robeward/web/templates/base.html:49
+#: robeward/web/templates/files/preview.html:3
+#: robeward/web/templates/import.html:26 robeward/web/templates/library.html:6
 #: robeward/web/templates/patterns/detail.html:2
 #: robeward/web/templates/patterns/form.html:61
+#: robeward/web/templates/projector_missing.html:2
 #: robeward/web/templates/settings/lists.html:2
 #: robeward/web/templates/settings/sizes.html:2
 #: robeward/web/templates/trash.html:2
@@ -720,32 +744,44 @@ msgstr ""
 msgid "About"
 msgstr ""
 
-#: robeward/web/templates/about.html:6
+#: robeward/web/templates/about.html:9
 #, python-format
 msgid "Version %(version)s"
 msgstr ""
 
-#: robeward/web/templates/about.html:7
+#: robeward/web/templates/about.html:10
 msgid "A personal library for sewing patterns. Robe Ward runs entirely on your own computer: it never contacts the internet, and all scripts, styles and images are served locally."
 msgstr ""
 
-#: robeward/web/templates/about.html:9
+#: robeward/web/templates/about.html:12
 msgid "Third-party software"
 msgstr ""
 
-#: robeward/web/templates/about.html:11
+#: robeward/web/templates/about.html:14
 msgid "BSD Zero Clause License"
 msgstr ""
 
-#: robeward/web/templates/about.html:12
+#: robeward/web/templates/about.html:15 robeward/web/templates/about.html:20
 msgid "MIT License"
 msgstr ""
 
-#: robeward/web/templates/about.html:13
+#: robeward/web/templates/about.html:16
 msgid "Apache License 2.0"
 msgstr ""
 
-#: robeward/web/templates/about.html:17
+#: robeward/web/templates/about.html:20
+msgid "and contributors"
+msgstr ""
+
+#: robeward/web/templates/about.html:21
+msgid "A local build, served by Robe Ward under /projector/; its analytics and external embeds are removed."
+msgstr ""
+
+#: robeward/web/templates/about.html:24
+msgid "License text"
+msgstr ""
+
+#: robeward/web/templates/about.html:32
 msgid "Server-side components include FastAPI, Jinja, Babel, pypdfium2 (PDFium) and Pillow, each under its own open-source license."
 msgstr ""
 
@@ -791,8 +827,78 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
-#: robeward/web/templates/import.html:26 robeward/web/templates/import.html:37
+#: robeward/web/templates/files/preview.html:3
+#: robeward/web/templates/patterns/detail.html:121
+msgid "Preview"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:25
+msgid "Page and zoom"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:28
+msgid "Previous page"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:30
+msgid "Page number"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:34
 #, fuzzy, python-format
+msgid "of %(count)s"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:36
+msgid "Next page"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:40
+msgid "Zoom out"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:43
+msgid "Zoom in"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:44
+msgid "Fit width"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:45
+msgid "Fit page"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:50
+#: robeward/web/templates/patterns/detail.html:122
+msgid "Open PDF"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:51
+#: robeward/web/templates/partials/project_dialog.html:28
+#: robeward/web/templates/patterns/detail.html:123
+msgid "Download"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:54
+#: robeward/web/templates/patterns/detail.html:126
+msgid "Project"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:59
+msgid "Pages"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:73
+msgid "Page view"
+msgstr ""
+
+#: robeward/web/templates/files/preview.html:78
+msgid "Keys: ← → change page, + − zoom, 0 fit width. On a touch screen, pinch to zoom and swipe to change page."
+msgstr ""
+
+#: robeward/web/templates/import.html:26 robeward/web/templates/import.html:37
+#, fuzzy
 msgid "Import patterns"
 msgstr ""
 
@@ -886,7 +992,7 @@ msgid "Patterns must have all selected tags."
 msgstr ""
 
 #: robeward/web/templates/library.html:52
-#: robeward/web/templates/patterns/detail.html:79
+#: robeward/web/templates/patterns/detail.html:83
 #: robeward/web/templates/patterns/form.html:284
 msgid "Size"
 msgstr ""
@@ -947,7 +1053,7 @@ msgstr ""
 #: robeward/web/templates/library.html:128
 #: robeward/web/templates/library.html:129
 #: robeward/web/templates/partials/library_cards.html:27
-#: robeward/web/templates/patterns/detail.html:19
+#: robeward/web/templates/patterns/detail.html:23
 msgid "Made"
 msgstr ""
 
@@ -1014,7 +1120,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: robeward/web/templates/partials/library_cards.html:28
-#: robeward/web/templates/patterns/detail.html:20
+#: robeward/web/templates/patterns/detail.html:24
 #, python-format
 msgid "Difficulty %(level)s/5"
 msgstr ""
@@ -1065,145 +1171,166 @@ msgstr ""
 msgid "No patterns match your search and filters."
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:6
+#: robeward/web/templates/partials/project_dialog.html:9
+msgid "Project with Pattern Projector"
+msgstr ""
+
+#: robeward/web/templates/partials/project_dialog.html:16
+msgid "Pattern Projector opens in a new tab. Load this file there with its own “Open file” button."
+msgstr ""
+
+#: robeward/web/templates/partials/project_dialog.html:17
+msgid "The new tab was blocked by the browser."
+msgstr ""
+
+#: robeward/web/templates/partials/project_dialog.html:18
+#: robeward/web/templates/partials/project_dialog.html:38
+msgid "Open Pattern Projector"
+msgstr ""
+
+#: robeward/web/templates/partials/project_dialog.html:26
+msgid "Get the file"
+msgstr ""
+
+#: robeward/web/templates/partials/project_dialog.html:27
+msgid "On a tablet or another device, download the file and pick it from your downloads."
+msgstr ""
+
+#: robeward/web/templates/partials/project_dialog.html:29
+msgid "Path on the server computer"
+msgstr ""
+
+#: robeward/web/templates/partials/project_dialog.html:32
+msgid "Copy path"
+msgstr ""
+
+#: robeward/web/templates/partials/project_dialog.html:40
+msgid "Close"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:10
 #, python-format
 msgid "Cover of %(name)s"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:21
+#: robeward/web/templates/patterns/detail.html:25
 #, python-format
 msgid "Rating %(rating)s/5"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:24
+#: robeward/web/templates/patterns/detail.html:28
 #: robeward/web/templates/settings/lists.html:63
 #: robeward/web/templates/settings/sizes.html:26
 msgid "Edit"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:26
+#: robeward/web/templates/patterns/detail.html:30
 #: robeward/web/templates/settings/sizes.html:48
 msgid "Delete"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:34
+#: robeward/web/templates/patterns/detail.html:38
 #: robeward/web/templates/patterns/form.html:94
 #: robeward/web/templates/patterns/form.html:198
 #: robeward/web/templates/settings/lists.html:16
 msgid "Sizes"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:40
+#: robeward/web/templates/patterns/detail.html:44
 msgid "No sizes entered."
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:45
+#: robeward/web/templates/patterns/detail.html:49
 #: robeward/web/templates/patterns/form.html:96
 #: robeward/web/templates/patterns/form.html:323
 msgid "Materials"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:47
+#: robeward/web/templates/patterns/detail.html:51
 #: robeward/web/templates/patterns/form.html:324
 msgid "Recommended fabrics"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:48
+#: robeward/web/templates/patterns/detail.html:52
 #: robeward/web/templates/patterns/form.html:325
 msgid "Fabric requirement"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:49
+#: robeward/web/templates/patterns/detail.html:53
 msgid "Fabric width"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:50
+#: robeward/web/templates/patterns/detail.html:54
 msgid "Fabric needed for the largest size"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:51
+#: robeward/web/templates/patterns/detail.html:55
 #: robeward/web/templates/patterns/form.html:330
 msgid "Notions"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:54
+#: robeward/web/templates/patterns/detail.html:58
 msgid "Nothing entered yet."
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:59
+#: robeward/web/templates/patterns/detail.html:63
 msgid "Provenance"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:61
+#: robeward/web/templates/patterns/detail.html:65
 msgid "Source"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:62
+#: robeward/web/templates/patterns/detail.html:66
 msgid "Purchased"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:63
+#: robeward/web/templates/patterns/detail.html:67
 #: robeward/web/templates/patterns/form.html:339
 msgid "Price"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:64
+#: robeward/web/templates/patterns/detail.html:68
 #: robeward/web/templates/patterns/form.html:349
 msgid "License"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:65
+#: robeward/web/templates/patterns/detail.html:69
 msgid "Added"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:66
+#: robeward/web/templates/patterns/detail.html:70
 msgid "Last changed"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:73
+#: robeward/web/templates/patterns/detail.html:77
 #: robeward/web/templates/patterns/form.html:95
 #: robeward/web/templates/patterns/form.html:273
 msgid "Size chart"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:74
+#: robeward/web/templates/patterns/detail.html:78
 msgid "Body measurements in cm."
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:98
+#: robeward/web/templates/patterns/detail.html:102
 #: robeward/web/templates/patterns/form.html:98
 #: robeward/web/templates/patterns/form.html:364
 #: robeward/web/templates/patterns/form.html:365
 msgid "Notes"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:104
+#: robeward/web/templates/patterns/detail.html:108
 #: robeward/web/templates/patterns/form.html:99
 #: robeward/web/templates/patterns/form.html:106
 msgid "Files"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:117
-msgid "Preview"
-msgstr ""
-
-#: robeward/web/templates/patterns/detail.html:118
-msgid "Open PDF"
-msgstr ""
-
-#: robeward/web/templates/patterns/detail.html:119
-msgid "Download"
-msgstr ""
-
-#: robeward/web/templates/patterns/detail.html:121
-msgid "Project"
-msgstr ""
-
-#: robeward/web/templates/patterns/detail.html:127
+#: robeward/web/templates/patterns/detail.html:132
 msgid "No files yet."
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:127
+#: robeward/web/templates/patterns/detail.html:132
 msgid "Add files"
 msgstr ""
 
@@ -1458,6 +1585,19 @@ msgstr ""
 
 #: robeward/web/templates/patterns/form.html:408
 msgid "Waiting for uploads to finish…"
+msgstr ""
+
+#: robeward/web/templates/projector_missing.html:2
+msgid "Pattern Projector"
+msgstr ""
+
+#: robeward/web/templates/projector_missing.html:5
+msgid "Pattern Projector isn't installed"
+msgstr ""
+
+#: robeward/web/templates/partials/project_dialog.html:21
+#: robeward/web/templates/projector_missing.html:6
+msgid "Pattern Projector isn't installed yet. Run this once in the Robe Ward folder on the server computer (it needs git and Node.js and downloads Pattern Projector from the internet), then reload this page:"
 msgstr ""
 
 #: robeward/web/templates/settings/_tabs.html:2

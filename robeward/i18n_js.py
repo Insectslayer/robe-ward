@@ -33,6 +33,13 @@ JS_MESSAGES: list[str] = [
     N_("Imported:"),
     N_("Already in your library:"),
     N_("Same file as %(path)s in this import."),
+    # PDF preview (static/js/preview.js)
+    N_("The PDF could not be displayed. Use “Open PDF” to view it in the browser."),
+    N_("This page could not be displayed."),
+    N_("Page %(num)s"),
+    # Project dialog (static/js/projector.js)
+    N_("Path copied."),
+    N_("Couldn't copy automatically. The path is selected: copy it with Ctrl+C (⌘C on a Mac)."),
 ]
 
 # (singular, plural) pairs; `t()` picks the form with Intl.PluralRules.

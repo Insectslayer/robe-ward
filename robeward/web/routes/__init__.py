@@ -6,10 +6,12 @@ from robeward.web.routes import (
     imports,
     library,
     patterns,
+    preview,
+    projector,
     settings,
     suggest,
     trash,
 )
 
 ROUTERS = [core.router, library.router, patterns.router, files.router, suggest.router,
-           trash.router, settings.router, imports.router]
+           trash.router, settings.router, imports.router, preview.router, projector.router]

@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ pattern.name }} · {{ _("Robe Ward") }}{% endblock %}
+{% block scripts %}
+  <link rel="stylesheet" href="{{ url_for('static', path='css/projector.css') }}">
+  <script src="{{ url_for('static', path='js/projector.js') }}" defer></script>
+{% endblock %}
 {% block content %}
 <article class="pattern-detail">
   <header class="detail-header">
@@ -118,7 +122,8 @@
               <a class="button small" href="/files/{{ r.id }}/raw" target="_blank" rel="noopener">{{ _("Open PDF") }}</a>
               <a class="button small" href="/files/{{ r.id }}/raw?download=1" download>{{ _("Download") }}</a>
               <button type="button" class="small js-project{% if r.role in ('projector', 'copyshop') %} primary{% endif %}"
-                      data-file-id="{{ r.id }}" data-file-name="{{ r.original_filename }}">{{ _("Project") }}</button>
+                      data-file-id="{{ r.id }}" data-file-name="{{ r.original_filename }}"
+                      data-file-role="{{ r.role|file_role }}" data-file-path="{{ file_abspath(config, r) }}">{{ _("Project") }}</button>
             </div>
           </li>
         {% endfor %}
@@ -128,4 +133,5 @@
     {% endif %}
   </section>
 </article>
+{% include "partials/project_dialog.html" %}
 {% endblock %}
