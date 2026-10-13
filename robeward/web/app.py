@@ -41,7 +41,9 @@ CSP = "; ".join([
 SECURITY_HEADERS = [
     (b"content-security-policy", CSP.encode()),
     (b"x-content-type-options", b"nosniff"),
-    (b"referrer-policy", b"no-referrer"),
+    # Not "no-referrer": with it, browsers send `Origin: null` on form POSTs, which the
+    # CSRF check must reject. "same-origin" still never leaks URLs to other sites.
+    (b"referrer-policy", b"same-origin"),
     (b"x-frame-options", b"SAMEORIGIN"),
 ]
 

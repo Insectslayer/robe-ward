@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Robe Ward VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-14 00:15+0200\n"
+"POT-Creation-Date: 2026-10-14 00:21+0200\n"
 "PO-Revision-Date: 2026-10-13 23:59+0200\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -444,7 +444,7 @@ msgstr ""
 msgid "A file label is too long."
 msgstr ""
 
-#: robeward/web/pattern_form.py:268 robeward/web/routes/patterns.py:101
+#: robeward/web/pattern_form.py:268 robeward/web/routes/patterns.py:105
 msgid "An uploaded file has expired. Please upload it again."
 msgstr ""
 
@@ -472,11 +472,11 @@ msgstr ""
 msgid "No file was uploaded."
 msgstr ""
 
-#: robeward/web/routes/patterns.py:73
+#: robeward/web/routes/patterns.py:77
 msgid "The image could not be read. Use a JPEG, PNG or WebP file."
 msgstr ""
 
-#: robeward/web/routes/patterns.py:75
+#: robeward/web/routes/patterns.py:79
 msgid "The image is too large."
 msgstr ""
 
