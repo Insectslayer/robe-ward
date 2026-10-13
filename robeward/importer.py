@@ -1,5 +1,6 @@
 """Heuristics shared by the add form, bulk import and the CLI: file role suggestion and
-pattern name from a filename (SPEC §6.4). Bulk import extends this module with grouping.
+pattern name from a filename (SPEC §6.4), and the grouping of a bulk import into proposed
+patterns (SPEC §6.5; `group_files`).
 
 Keyword lists are per language and always all applied, whatever the UI language.
 Matching is case- and diacritic-insensitive.
@@ -9,6 +10,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
 
 from robeward import pdf
 
@@ -102,3 +105,159 @@ def name_from_filename(filename: str) -> str:
                 break
     result = " ".join(t for t, k in zip(tokens, keep, strict=True) if k).strip(" ,;()[]")
     return result or words or stem
+
+
+# --- bulk import grouping (SPEC §6.5) ------------------------------------------------------
+#
+# Input: files with a path relative to an import *root* (a picked or dropped folder, or a
+# directory given to the CLI; loose picked files have just their filename). Rule:
+#
+# - files directly in a root are "loose": each becomes its own pattern, named with
+#   `name_from_filename`;
+# - files anywhere below an immediate subfolder of a root become one pattern named after
+#   that subfolder (nested folders such as "A0/" or "Projector/" stay in their pattern);
+# - non-PDF files (by extension) and hidden files (".DS_Store", "._x.pdf") are skipped and
+#   reported; empty folders produce nothing;
+# - a file whose SHA-256 is already in the library, or appeared earlier in the batch, is
+#   marked as a duplicate and pre-excluded; a pattern whose files are all excluded is
+#   pre-excluded as well.
+
+SKIP_NOT_PDF = "not_pdf"
+SKIP_HIDDEN = "hidden"
+
+
+@dataclass
+class SourceFile:
+    """A file to import. `ref` is opaque to the grouping (a staging token or a filesystem
+    path); `root` distinguishes several picked/dropped folders or CLI arguments."""
+
+    path: str
+    ref: str
+    sha256: str | None = None
+    page_width_mm: float | None = None
+    page_height_mm: float | None = None
+    root: str = ""
+
+
+@dataclass
+class ProposedFile:
+    path: str  # normalized, "/"-separated, relative to the root
+    filename: str
+    ref: str
+    role: str
+    sha256: str | None = None
+    page_width_mm: float | None = None
+    page_height_mm: float | None = None
+    # Library files with the same hash (as returned by the duplicate lookup).
+    library_duplicates: list[dict] = field(default_factory=list)
+    # Path of the earlier file in this batch with the same hash.
+    batch_duplicate_of: str | None = None
+
+    @property
+    def is_duplicate(self) -> bool:
+        return bool(self.library_duplicates) or self.batch_duplicate_of is not None
+
+    @property
+    def excluded(self) -> bool:
+        return self.is_duplicate
+
+
+@dataclass
+class ProposedPattern:
+    name: str
+    folder: str | None  # the subfolder the pattern comes from; None for a loose file
+    root: str
+    files: list[ProposedFile]
+
+    @property
+    def excluded(self) -> bool:
+        return all(f.excluded for f in self.files)
+
+
+@dataclass
+class SkippedFile:
+    path: str
+    reason: str  # SKIP_NOT_PDF or SKIP_HIDDEN
+    root: str = ""
+
+
+@dataclass
+class Proposal:
+    patterns: list[ProposedPattern]
+    skipped: list[SkippedFile]
+
+
+def split_path(path: str) -> list[str]:
+    """Path components of a relative path with '/' or '\\' separators; drops empty, '.'
+    and drive/UNC prefix parts and resolves nothing upwards ('..' is dropped)."""
+    parts = [p.strip() for p in re.split(r"[/\\]+", path or "")]
+    parts = [p for p in parts if p and p not in (".", "..")]
+    if parts and re.fullmatch(r"[A-Za-z]:", parts[0]):
+        parts = parts[1:]
+    return parts
+
+
+def is_pdf_name(filename: str) -> bool:
+    return filename.casefold().endswith(".pdf")
+
+
+def _skip_reason(parts: list[str]) -> str | None:
+    if any(p.startswith(".") for p in parts) or parts[-1].casefold() in ("thumbs.db",
+                                                                          "desktop.ini"):
+        return SKIP_HIDDEN
+    if not is_pdf_name(parts[-1]):
+        return SKIP_NOT_PDF
+    return None
+
+
+def _path_key(path: str) -> tuple:
+    return tuple(normalize(p) for p in split_path(path)), path
+
+
+def group_files(files: Iterable[SourceFile],
+                library_duplicates: Callable[[str], list[dict]] | None = None) -> Proposal:
+    """Propose patterns for a batch of files (see the rule above).
+
+    `library_duplicates(sha256)` returns library files with that hash (e.g.
+    `models.files.find_duplicates`); files without a sha256 are never duplicates.
+    Patterns and files are ordered by path (case- and accent-insensitively)."""
+    groups: dict[tuple[str, str | None, str], ProposedPattern] = {}
+    skipped: list[SkippedFile] = []
+    for src in sorted(files, key=lambda f: (f.root, _path_key(f.path))):
+        parts = split_path(src.path)
+        if not parts:
+            continue
+        reason = _skip_reason(parts)
+        if reason:
+            skipped.append(SkippedFile("/".join(parts), reason, src.root))
+            continue
+        filename = parts[-1]
+        proposed = ProposedFile(
+            path="/".join(parts), filename=filename, ref=src.ref,
+            role=suggest_role(filename, src.page_width_mm, src.page_height_mm),
+            sha256=src.sha256, page_width_mm=src.page_width_mm,
+            page_height_mm=src.page_height_mm)
+        if len(parts) == 1:
+            key = (src.root, None, proposed.path)
+            groups[key] = ProposedPattern(name_from_filename(filename), None, src.root,
+                                          [proposed])
+        else:
+            key = (src.root, parts[0], "")
+            if key not in groups:
+                groups[key] = ProposedPattern(parts[0], parts[0], src.root, [])
+            groups[key].files.append(proposed)
+
+    patterns = sorted(groups.values(),
+                      key=lambda p: (p.root, normalize(p.folder or p.files[0].path)))
+    seen: dict[str, str] = {}
+    for pattern in patterns:
+        for f in pattern.files:
+            if not f.sha256:
+                continue
+            if f.sha256 in seen:
+                f.batch_duplicate_of = seen[f.sha256]
+            else:
+                seen[f.sha256] = f.path
+                if library_duplicates is not None:
+                    f.library_duplicates = list(library_duplicates(f.sha256))
+    return Proposal(patterns, skipped)
