@@ -9,3 +9,4 @@ dist/
 *.mo
 robeward/static/projector/
 /dev-data/
+.claude/
