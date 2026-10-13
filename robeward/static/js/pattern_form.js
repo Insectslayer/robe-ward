@@ -222,7 +222,16 @@
     init() {
       this.kind = this.$el.dataset.kind;
       this.field = this.$el.dataset.field;
-      this.selected = clone((data().tags || {})[this.kind]) || [];
+      // With data-scope="<name>", the chips live in `<name>.tags[kind]` of an enclosing
+      // Alpine scope (e.g. an x-for row of the bulk import table) and are edited in place.
+      const scope = this.$el.dataset.scope;
+      const owner = scope ? this[scope] : null;
+      if (owner && owner.tags) {
+        if (!Array.isArray(owner.tags[this.kind])) owner.tags[this.kind] = [];
+        this.selected = owner.tags[this.kind];
+      } else {
+        this.selected = clone((data().tags || {})[this.kind]) || [];
+      }
     },
     focusInput() {
       this.$refs.input.focus();

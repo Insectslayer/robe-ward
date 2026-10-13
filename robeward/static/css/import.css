@@ -1,0 +1,75 @@
+/* Bulk import page (templates/import.html). Builds on app.css (dropzone, tag input,
+ * chips, cards, form-actions). */
+
+.import-page { max-inline-size: 70rem; }
+.import-drop { padding-block: 1.5rem; }
+.import-pickers { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-block: 0.5rem; }
+
+.import-uploads { padding: 0.75rem 1rem; margin-block-end: 1rem; }
+.import-uploads progress { inline-size: 100%; }
+.import-upload-status { margin: 0 0 0.4rem; }
+.import-errors .error { color: var(--danger); overflow-wrap: anywhere; }
+.import-skipped li { padding-block: 0.15rem; }
+.import-uploads summary { cursor: pointer; padding-block: 0.25rem; }
+
+.import-review h2 { margin-block-end: 0.25rem; }
+.import-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  margin-block: 0.75rem;
+}
+.import-all-designer { display: inline-flex; gap: 0.4rem; align-items: center; margin-inline-start: auto; }
+.import-all-designer input { inline-size: 14rem; }
+
+.import-rows { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.75rem; }
+.import-row { padding: 0.75rem; }
+.import-row.is-excluded { opacity: 0.6; border-style: dashed; }
+.import-row.has-error { border-color: var(--danger); }
+.import-row.is-done { opacity: 1; border-color: var(--ok); }
+.import-row.is-saving { opacity: 0.75; }
+
+.import-check { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 400; margin: 0; min-block-size: 2.5rem; }
+.import-include { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; margin: 0; min-block-size: 2.5rem; }
+.import-row-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 0.5rem 0.75rem;
+  align-items: end;
+}
+.import-tags {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.5rem 0.75rem;
+  margin-block: 0.5rem;
+}
+.import-label { display: block; font-weight: 600; font-size: 0.85rem; margin-block-end: 0.15rem; }
+.import-row .duplicate-warning { margin: 0.5rem 0; }
+.import-files-toggle { margin-block-start: 0.25rem; }
+.import-files { margin-block-start: 0.5rem; border-block-start: 1px solid var(--border); }
+.import-file {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(9rem, auto) auto;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  padding-block: 0.4rem;
+  border-block-end: 1px solid var(--border);
+}
+.import-file.is-excluded .import-file-info { opacity: 0.6; text-decoration: line-through; }
+.import-file-info { display: flex; flex-wrap: wrap; gap: 0.15rem 0.6rem; align-items: baseline; }
+.import-dup { color: var(--danger); display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.import-role select { min-inline-size: 9rem; }
+.import-row-status { margin: 0.5rem 0 0; }
+.import-row.has-error .import-row-status { color: var(--danger); }
+.import-done { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+
+@media (max-width: 40rem) {
+  .import-row-head { grid-template-columns: auto minmax(0, 1fr); }
+  .import-row-head .import-designer { grid-column: 1 / -1; }
+  .import-row-head .import-include { grid-column: 1 / -1; }
+  .import-file { grid-template-columns: auto minmax(0, 1fr); }
+  .import-file .import-role, .import-file > button { grid-column: 2; }
+  .import-all-designer { margin-inline-start: 0; inline-size: 100%; }
+  .import-all-designer input { inline-size: auto; flex: 1; }
+}

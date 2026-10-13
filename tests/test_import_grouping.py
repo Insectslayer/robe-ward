@@ -122,3 +122,22 @@ def test_duplicates_against_library():
     nohash = next(pat for pat in p.patterns if pat.name == "nohash")
     assert not nohash.excluded
     assert sorted(calls) == ["h1", "h2"]
+
+
+def test_names_keep_balanced_brackets():
+    from robeward.importer import name_from_filename
+
+    assert name_from_filename("Wrap_Top (1).pdf") == "Wrap Top (1)"
+    assert name_from_filename("Coat [v2].pdf") == "Coat [v2]"
+    assert name_from_filename("Ella (A4).pdf") == "Ella"
+    assert name_from_filename("(Ella) instructions.pdf") == "Ella"
+    assert name_from_filename("Top (Projector).pdf") == "Top"
+
+
+def test_earlier_batches_count_as_batch_duplicates():
+    p = group_files([src("again.pdf", sha="h1"), src("new.pdf", sha="h2")],
+                    earlier={"h1": "Ella/a.pdf"})
+    by_name = {pat.name: pat for pat in p.patterns}
+    assert by_name["again"].excluded
+    assert by_name["again"].files[0].batch_duplicate_of == "Ella/a.pdf"
+    assert not by_name["new"].excluded

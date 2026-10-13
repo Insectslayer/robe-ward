@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 
 from robeward import pdf
@@ -83,6 +83,29 @@ def _strip_extension(filename: str) -> str:
     return stem if dot and stem and len(ext) <= 5 else name
 
 
+def _strip_punctuation(text: str) -> str:
+    """Strip separators and *unbalanced* brackets at both ends: "(Ella" → "Ella", but
+    "Top (1)" stays; empty brackets left by removed keywords ("Ella ()") go too."""
+    pairs = {"(": ")", "[": "]"}
+    while True:
+        before = text
+        text = re.sub(r"\(\s*\)|\[\s*\]", " ", text).strip(" ,;-")
+        for o, c in pairs.items():
+            if text.startswith(o) and text.count(o) > text.count(c):
+                text = text[1:]
+            if text.endswith(c) and text.count(c) > text.count(o):
+                text = text[:-1]
+            if (text.startswith(o) and text.endswith(c) and text.count(o) == 1
+                    and text.count(c) == 1):
+                text = text[1:-1]
+            if text.startswith(c):
+                text = text[1:]
+            if text.endswith(o):
+                text = text[:-1]
+        if text == before:
+            return text
+
+
 def name_from_filename(filename: str) -> str:
     """Default pattern name: the filename without extension, role keywords and paper
     sizes, with separators turned into spaces. Falls back to the plain stem."""
@@ -92,7 +115,7 @@ def name_from_filename(filename: str) -> str:
     noise = _all(INSTRUCTION_KEYWORDS) + _all(PROJECTOR_KEYWORDS) + _NAME_NOISE
     # Match on a diacritic-free copy but cut from the original, word by word.
     tokens = words.split(" ")
-    norm_tokens = [normalize(t) for t in tokens]
+    norm_tokens = [normalize(t.strip("()[]")) for t in tokens]
     keep = [True] * len(tokens)
     for i in range(len(tokens)):
         for n in (3, 2, 1):  # multi-word keywords first
@@ -103,7 +126,7 @@ def name_from_filename(filename: str) -> str:
                 for j in range(i, i + n):
                     keep[j] = False
                 break
-    result = " ".join(t for t, k in zip(tokens, keep, strict=True) if k).strip(" ,;()[]")
+    result = _strip_punctuation(" ".join(t for t, k in zip(tokens, keep, strict=True) if k))
     return result or words or stem
 
 
@@ -212,15 +235,29 @@ def skip_reason(parts: list[str]) -> str | None:
 
 
 def _path_key(path: str) -> tuple:
-    return tuple(normalize(p) for p in split_path(path)), path
+    """Sort key: case- and accent-insensitive components, the extension left out so
+    "Top.pdf" sorts before "Top (1).pdf"."""
+    parts = split_path(path)
+    if parts:
+        parts[-1] = _strip_extension(parts[-1])
+    return tuple(normalize(p) for p in parts), path
+
+
+def _pattern_key(pattern: ProposedPattern) -> tuple:
+    if pattern.folder is not None:
+        return ((normalize(pattern.folder),), pattern.folder), pattern.root
+    return _path_key(pattern.files[0].path), pattern.root
 
 
 def group_files(files: Iterable[SourceFile],
-                library_duplicates: Callable[[str], list[dict]] | None = None) -> Proposal:
+                library_duplicates: Callable[[str], list[dict]] | None = None,
+                earlier: Mapping[str, str] | None = None) -> Proposal:
     """Propose patterns for a batch of files (see the rule above).
 
     `library_duplicates(sha256)` returns library files with that hash (e.g.
     `models.files.find_duplicates`); files without a sha256 are never duplicates.
+    `earlier` maps hashes of files from previous batches of the same import (still
+    waiting for review) to their paths; files with those hashes are batch duplicates.
     Patterns and files are ordered by path (case- and accent-insensitively)."""
     groups: dict[tuple[str, str | None, str], ProposedPattern] = {}
     skipped: list[SkippedFile] = []
@@ -248,9 +285,8 @@ def group_files(files: Iterable[SourceFile],
                 groups[key] = ProposedPattern(parts[0], parts[0], src.root, [])
             groups[key].files.append(proposed)
 
-    patterns = sorted(groups.values(),
-                      key=lambda p: (p.root, normalize(p.folder or p.files[0].path)))
-    seen: dict[str, str] = {}
+    patterns = sorted(groups.values(), key=_pattern_key)
+    seen: dict[str, str] = dict(earlier or {})
     for pattern in patterns:
         for f in pattern.files:
             if not f.sha256:

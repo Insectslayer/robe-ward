@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import shutil
 
 import pytest
@@ -14,6 +15,10 @@ from tests.pdfs import A0, A4, LETTER, make_pdf
 def run(config, monkeypatch, capsys):
     from robeward.__main__ import main
 
+    # main() installs logging handlers bound to the captured stderr; restore them.
+    root = logging.getLogger()
+    monkeypatch.setattr(root, "handlers", list(root.handlers))
+    monkeypatch.setattr(root, "level", root.level)
     monkeypatch.setenv("ROBEWARD_DATA_DIR", str(config.data_path))
     monkeypatch.setenv("ROBEWARD_CONFIG", str(config.data_path / "none.toml"))
 
