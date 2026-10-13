@@ -1,0 +1,8 @@
+<div class="page-head">
+  <h1>{{ _("Lists") }}</h1>
+</div>
+<nav class="settings-tabs" aria-label="{{ _('Lists') }}">
+  {% for key, label in tabs.items() %}
+    <a href="/settings/lists/{{ key }}"{% if key == vocab %} aria-current="page"{% endif %}>{{ _(label) }}</a>
+  {% endfor %}
+</nav>

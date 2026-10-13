@@ -25,12 +25,23 @@
         ("/settings/lists/garment_type", _("Settings")),
       ] %}
       {% for href, label in nav %}
-        <a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ label }}</a>
+        <a href="{{ href }}"{% if request.url.path == href or (href.startswith("/settings/") and request.url.path.startswith("/settings/")) %} aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
   </header>
 
   <main id="main" class="{% block main_class %}container{% endblock %}">
+    {% if flash %}
+      <div class="flash flash-bar" role="status">
+        <span>{{ flash.message }}</span>
+        {% if flash.undo_id %}
+          <form method="post" action="/patterns/{{ flash.undo_id }}/restore" class="inline-form">
+            <input type="hidden" name="next" value="/patterns/{{ flash.undo_id }}">
+            <button type="submit" class="small">{{ _("Undo") }}</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 

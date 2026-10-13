@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Lists") }} · {{ _("Robe Ward") }}{% endblock %}
+{% block scripts %}<link rel="stylesheet" href="{{ url_for('static', path='css/settings.css') }}">{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+
+<section class="card panel">
+  <h2>{{ _("Add an entry") }}</h2>
+  <form method="post" action="/settings/lists/{{ vocab }}" class="vocab-create">
+    <div class="field{% if errors.create %} has-error{% endif %}">
+      <label for="new-name">{{ _("Name") }}</label>
+      <input id="new-name" name="name" maxlength="60" required value="{{ form.name or '' }}">
+    </div>
+    {% if vocab == "size_system" %}
+      <div class="field">
+        <label for="new-sizes">{{ _("Sizes") }}</label>
+        <input id="new-sizes" name="sizes" value="{{ form.sizes or '' }}">
+        <p class="hint">{{ _("Smallest to largest, separated by commas, e.g. 0, 2, 4, 6.") }}</p>
+      </div>
+    {% endif %}
+    {% if errors.create %}<p class="error" role="alert">{{ errors.create }}</p>{% endif %}
+    <button type="submit" class="primary">{{ _("Add") }}</button>
+  </form>
+</section>
+
+{% if vocab == "general" and not entries %}
+  <p class="muted">{{ _("No tags yet. Tags you add to patterns appear here.") }}</p>
+{% endif %}
+
+<p class="hint">{{ _("Hidden entries stay on the patterns that use them but aren’t offered when editing patterns or filtering the library.") }}</p>
+
+<ul class="vocab-list">
+  {% for e in entries %}
+    {% set has_error = e.id in errors %}
+    <li class="vocab-entry card{% if e.is_hidden %} is-hidden{% endif %}" id="entry-{{ e.id }}">
+      <form method="post" action="/settings/lists/{{ vocab }}/{{ e.id }}" class="order-form">
+        <button type="submit" name="action" value="up" class="small" title="{{ _('Move up') }}"{% if loop.first %} disabled{% endif %}>
+          <span aria-hidden="true">↑</span><span class="visually-hidden">{{ _("Move up") }}</span>
+        </button>
+        <button type="submit" name="action" value="down" class="small" title="{{ _('Move down') }}"{% if loop.last %} disabled{% endif %}>
+          <span aria-hidden="true">↓</span><span class="visually-hidden">{{ _("Move down") }}</span>
+        </button>
+      </form>
+
+      <div class="entry-name">
+        <strong class="break">{{ e.display_name }}</strong>
+        {% if e.is_builtin and e.name %}
+          <span class="muted small">{{ _("Default name: %(name)s", name=e.default_name) }}</span>
+        {% endif %}
+        <span class="badges">
+          {% if e.is_builtin %}<span class="badge">{{ _("Built-in") }}</span>{% endif %}
+          {% if e.is_hidden %}<span class="badge">{{ _("Hidden") }}</span>{% endif %}
+        </span>
+      </div>
+
+      <span class="entry-usage muted small">{{ ngettext("Used by %(num)s pattern", "Used by %(num)s patterns", e.usage) }}</span>
+
+      {% if vocab == "size_system" %}
+        <a class="button small" href="/settings/lists/size_system/{{ e.id }}">{{ ngettext("%(num)s size", "%(num)s sizes", e.sizes|length) }}</a>
+      {% endif %}
+
+      <details class="entry-edit"{% if has_error %} open{% endif %}>
+        <summary class="button small">{{ _("Edit") }}</summary>
+        <div class="entry-panel">
+          {% if has_error %}<p class="error" role="alert">{{ errors[e.id] }}</p>{% endif %}
+
+          <form method="post" action="/settings/lists/{{ vocab }}/{{ e.id }}" class="inline-controls">
+            <label class="compact" for="name-{{ e.id }}"><span>{{ _("Name") }}</span></label>
+            <input id="name-{{ e.id }}" name="name" maxlength="60" required
+                   value="{{ form.name if form.entry_id == e.id and form.name else e.display_name }}">
+            <button type="submit" name="action" value="rename">{{ _("Rename") }}</button>
+          </form>
+
+          <div class="actions">
+            {% if e.is_builtin and e.name %}
+              <form method="post" action="/settings/lists/{{ vocab }}/{{ e.id }}" class="inline-form">
+                <button type="submit" name="action" value="reset_name" class="small">{{ _("Reset to default name") }}</button>
+              </form>
+            {% endif %}
+            <form method="post" action="/settings/lists/{{ vocab }}/{{ e.id }}" class="inline-form">
+              {% if e.is_hidden %}
+                <button type="submit" name="action" value="show" class="small">{{ _("Show") }}</button>
+              {% else %}
+                <button type="submit" name="action" value="hide" class="small">{{ _("Hide") }}</button>
+              {% endif %}
+            </form>
+          </div>
+
+          {% if vocab != "size_system" and entries|length > 1 %}
+            <form method="post" action="/settings/lists/{{ vocab }}/{{ e.id }}/merge" class="merge-form">
+              <label class="compact" for="merge-{{ e.id }}"><span>{{ _("Merge into") }}</span></label>
+              <div class="inline-controls">
+                <select id="merge-{{ e.id }}" name="target" required>
+                  <option value="">{{ _("Choose…") }}</option>
+                  {% for other in entries if other.id != e.id %}
+                    <option value="{{ other.id }}">{{ other.display_name }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="danger">{{ _("Merge") }}</button>
+              </div>
+              <p class="hint">
+                {% if e.is_builtin %}
+                  {{ ngettext("Moves “%(name)s” from %(num)s pattern to the chosen entry, then hides “%(name)s”.", "Moves “%(name)s” from %(num)s patterns to the chosen entry, then hides “%(name)s”.", e.usage, name=e.display_name) }}
+                {% else %}
+                  {{ ngettext("Moves “%(name)s” from %(num)s pattern to the chosen entry, then deletes “%(name)s”.", "Moves “%(name)s” from %(num)s patterns to the chosen entry, then deletes “%(name)s”.", e.usage, name=e.display_name) }}
+                {% endif %}
+                {% if vocab == "measurement_type" %}{{ _("Where a size already has a value for the chosen measurement, that value is kept.") }}{% endif %}
+              </p>
+            </form>
+          {% endif %}
+
+          {% if not e.is_builtin %}
+            <details class="confirm">
+              <summary class="button small danger">{{ _("Delete…") }}</summary>
+              <div class="confirm-panel">
+                <p>
+                  {% if e.usage %}
+                    {% if vocab == "size_system" %}
+                      {{ ngettext("“%(name)s” is used by %(num)s pattern. Deleting it removes its sizes from that pattern and its size chart.", "“%(name)s” is used by %(num)s patterns. Deleting it removes its sizes from those patterns and their size charts.", e.usage, name=e.display_name) }}
+                    {% elif vocab == "measurement_type" %}
+                      {{ ngettext("“%(name)s” is used by %(num)s pattern. Deleting it removes its values from that pattern’s size chart.", "“%(name)s” is used by %(num)s patterns. Deleting it removes its values from those patterns’ size charts.", e.usage, name=e.display_name) }}
+                    {% else %}
+                      {{ ngettext("“%(name)s” is used by %(num)s pattern. Deleting it removes it from that pattern.", "“%(name)s” is used by %(num)s patterns. Deleting it removes it from those patterns.", e.usage, name=e.display_name) }}
+                    {% endif %}
+                  {% else %}
+                    {{ _("“%(name)s” isn’t used by any pattern.", name=e.display_name) }}
+                  {% endif %}
+                </p>
+                <form method="post" action="/settings/lists/{{ vocab }}/{{ e.id }}/delete" class="inline-form">
+                  <button type="submit" class="danger">{{ _("Delete “%(name)s”", name=e.display_name) }}</button>
+                </form>
+              </div>
+            </details>
+          {% endif %}
+        </div>
+      </details>
+    </li>
+  {% endfor %}
+</ul>
+{% endblock %}

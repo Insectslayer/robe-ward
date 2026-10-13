@@ -1,0 +1,87 @@
+/* Settings → Lists (vocabulary management) and the trash page. */
+
+.settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-block-end: 1px solid var(--border);
+  margin-block-end: 1rem;
+}
+.settings-tabs a {
+  padding: 0.5rem 0.9rem;
+  color: var(--muted);
+  text-decoration: none;
+  border: 1px solid transparent;
+  border-block-end: 0;
+  border-start-start-radius: var(--radius);
+  border-start-end-radius: var(--radius);
+  margin-block-end: -1px;
+}
+.settings-tabs a:hover { color: var(--text); }
+.settings-tabs a[aria-current="page"] {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.vocab-create { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: flex-end; }
+.vocab-create .field { flex: 1 1 14rem; margin-block-end: 0.5rem; }
+.vocab-create > button { margin-block-end: 0.5rem; }
+.vocab-create .error { flex-basis: 100%; margin: 0 0 0.5rem; }
+
+.vocab-list { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.4rem; }
+.vocab-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  scroll-margin-block-start: 1rem;
+}
+.vocab-entry:target { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vocab-entry.is-hidden .entry-name strong { color: var(--muted); }
+.order-form { display: flex; gap: 0.25rem; margin: 0; }
+.order-form button { min-inline-size: 2.25rem; }
+.entry-name {
+  flex: 1 1 12rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  align-items: baseline;
+}
+.entry-name .badges { margin: 0; }
+.entry-usage { white-space: nowrap; }
+
+.entry-edit { flex-basis: 100%; }
+.entry-edit:not([open]) { flex-basis: auto; }
+.entry-edit > summary, .confirm > summary { list-style: none; display: inline-flex; }
+.entry-edit > summary::-webkit-details-marker,
+.confirm > summary::-webkit-details-marker { display: none; }
+.entry-panel {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-start: 0.6rem;
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.entry-panel input:not([type]) { inline-size: auto; flex: 1 1 12rem; }
+.entry-panel .error { margin: 0; }
+.merge-form .hint { margin: 0.4rem 0 0; }
+.confirm-panel { margin-block-start: 0.5rem; padding: 0.75rem; }
+.confirm-panel p { margin: 0 0 0.5rem; }
+.confirm-end { position: relative; }
+
+.trash-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.trash-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.6rem;
+}
+.trash-item img { inline-size: 60px; block-size: 80px; object-fit: cover; border-radius: 4px; }
+.trash-text { flex: 1 1 12rem; }
+.trash-item .actions { align-items: flex-start; }
+.trash-item .confirm-panel, .page-head .confirm-panel { max-inline-size: 26rem; }

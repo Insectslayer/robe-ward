@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Robe Ward VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-14 00:22+0200\n"
+"POT-Creation-Date: 2026-10-14 00:31+0200\n"
 "PO-Revision-Date: 2026-10-13 23:59+0200\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -85,6 +85,44 @@ msgid_plural "%(count)s files will be deleted when you save."
 msgstr[0] ""
 msgstr[1] ""
 
+#: robeward/models/vocab_admin.py:166 robeward/web/pattern_form.py:201
+msgid "Enter a name."
+msgstr ""
+
+#: robeward/models/vocab_admin.py:179
+#, python-format
+msgid "“%(name)s” is already in this list."
+msgstr ""
+
+#: robeward/models/vocab_admin.py:253
+msgid "Only built-in entries have a default name."
+msgstr ""
+
+#: robeward/models/vocab_admin.py:294
+msgid "Built-in entries can’t be deleted, only hidden."
+msgstr ""
+
+#: robeward/models/vocab_admin.py:309
+msgid "Size systems can’t be merged."
+msgstr ""
+
+#: robeward/models/vocab_admin.py:314
+msgid "Choose a different entry to merge into."
+msgstr ""
+
+#: robeward/models/vocab_admin.py:349 robeward/models/vocab_admin.py:383
+msgid "Enter a size label."
+msgstr ""
+
+#: robeward/models/vocab_admin.py:362
+#, python-format
+msgid "Size “%(label)s” is already in this system."
+msgstr ""
+
+#: robeward/models/vocab_admin.py:419
+msgid "A size system needs at least one size."
+msgstr ""
+
 #: robeward/pdf.py:32
 msgid "US Letter"
 msgstr ""
@@ -98,7 +136,7 @@ msgstr ""
 msgid "Enter a name for the size system."
 msgstr ""
 
-#: robeward/sizes.py:74
+#: robeward/models/vocab_admin.py:168 robeward/sizes.py:74
 msgid "The name is too long."
 msgstr ""
 
@@ -106,15 +144,15 @@ msgstr ""
 msgid "A size system with this name already exists."
 msgstr ""
 
-#: robeward/sizes.py:82
+#: robeward/models/vocab_admin.py:224 robeward/sizes.py:82
 msgid "Enter at least one size."
 msgstr ""
 
-#: robeward/sizes.py:84
+#: robeward/models/vocab_admin.py:367 robeward/sizes.py:84
 msgid "Too many sizes."
 msgstr ""
 
-#: robeward/sizes.py:86
+#: robeward/models/vocab_admin.py:351 robeward/sizes.py:86
 msgid "A size label is too long."
 msgstr ""
 
@@ -397,6 +435,22 @@ msgctxt "file role"
 msgid "Other"
 msgstr ""
 
+#: robeward/web/flash.py:23
+msgid "Pattern moved to the trash."
+msgstr ""
+
+#: robeward/web/flash.py:24
+msgid "Pattern restored."
+msgstr ""
+
+#: robeward/web/flash.py:25
+msgid "Pattern deleted permanently."
+msgstr ""
+
+#: robeward/web/flash.py:26
+msgid "Trash emptied."
+msgstr ""
+
 #: robeward/web/pattern_form.py:172
 #, python-format
 msgid "Enter a number, e.g. %(example)s."
@@ -409,10 +463,6 @@ msgstr ""
 #: robeward/web/pattern_form.py:189
 #, python-format
 msgid "Choose a value between %(min)s and %(max)s."
-msgstr ""
-
-#: robeward/web/pattern_form.py:201
-msgid "Enter a name."
 msgstr ""
 
 #: robeward/web/pattern_form.py:204
@@ -480,15 +530,43 @@ msgstr ""
 msgid "The image is too large."
 msgstr ""
 
+#: robeward/web/routes/settings.py:27
+msgid "Garment types"
+msgstr ""
+
+#: robeward/web/routes/settings.py:28
+msgid "Audiences"
+msgstr ""
+
+#: robeward/web/routes/settings.py:29
+#: robeward/web/templates/patterns/form.html:192
+msgid "Tags"
+msgstr ""
+
+#: robeward/web/routes/settings.py:30
+msgid "Size systems"
+msgstr ""
+
+#: robeward/web/routes/settings.py:31
+msgid "Measurement types"
+msgstr ""
+
+#: robeward/web/routes/settings.py:148 robeward/web/routes/settings.py:152
+msgid "Choose an entry to merge into."
+msgstr ""
+
 #: robeward/web/templates/about.html:2 robeward/web/templates/about.html:5
 #: robeward/web/templates/base.html:7 robeward/web/templates/base.html:18
-#: robeward/web/templates/base.html:38
+#: robeward/web/templates/base.html:49
 #: robeward/web/templates/patterns/detail.html:2
 #: robeward/web/templates/patterns/form.html:61
+#: robeward/web/templates/settings/lists.html:2
+#: robeward/web/templates/settings/sizes.html:2
+#: robeward/web/templates/trash.html:2
 msgid "Robe Ward"
 msgstr ""
 
-#: robeward/web/templates/about.html:2 robeward/web/templates/base.html:39
+#: robeward/web/templates/about.html:2 robeward/web/templates/base.html:50
 msgid "About"
 msgstr ""
 
@@ -540,7 +618,8 @@ msgstr ""
 msgid "Import"
 msgstr ""
 
-#: robeward/web/templates/base.html:24
+#: robeward/web/templates/base.html:24 robeward/web/templates/trash.html:2
+#: robeward/web/templates/trash.html:6
 msgid "Trash"
 msgstr ""
 
@@ -548,11 +627,15 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: robeward/web/templates/base.html:43
+#: robeward/web/templates/base.html:40
+msgid "Undo"
+msgstr ""
+
+#: robeward/web/templates/base.html:54
 msgid "Language"
 msgstr ""
 
-#: robeward/web/templates/base.html:49
+#: robeward/web/templates/base.html:60
 msgid "Change"
 msgstr ""
 
@@ -597,16 +680,20 @@ msgid "Rating %(rating)s/5"
 msgstr ""
 
 #: robeward/web/templates/patterns/detail.html:24
+#: robeward/web/templates/settings/lists.html:63
+#: robeward/web/templates/settings/sizes.html:26
 msgid "Edit"
 msgstr ""
 
 #: robeward/web/templates/patterns/detail.html:26
+#: robeward/web/templates/settings/sizes.html:48
 msgid "Delete"
 msgstr ""
 
 #: robeward/web/templates/patterns/detail.html:34
 #: robeward/web/templates/patterns/form.html:94
 #: robeward/web/templates/patterns/form.html:198
+#: robeward/web/templates/settings/lists.html:16
 msgid "Sizes"
 msgstr ""
 
@@ -800,6 +887,7 @@ msgid "Role"
 msgstr ""
 
 #: robeward/web/templates/patterns/form.html:145
+#: robeward/web/templates/settings/sizes.html:30
 msgid "Label"
 msgstr ""
 
@@ -808,15 +896,25 @@ msgid "e.g. A4 with seam allowance"
 msgstr ""
 
 #: robeward/web/templates/patterns/form.html:154
+#: robeward/web/templates/settings/lists.html:37
+#: robeward/web/templates/settings/lists.html:38
+#: robeward/web/templates/settings/sizes.html:16
+#: robeward/web/templates/settings/sizes.html:17
 msgid "Move up"
 msgstr ""
 
 #: robeward/web/templates/patterns/form.html:155
+#: robeward/web/templates/settings/lists.html:40
+#: robeward/web/templates/settings/lists.html:41
+#: robeward/web/templates/settings/sizes.html:19
+#: robeward/web/templates/settings/sizes.html:20
 msgid "Move down"
 msgstr ""
 
 #: robeward/web/templates/patterns/form.html:174
 #: robeward/web/templates/patterns/form.html:253
+#: robeward/web/templates/settings/lists.html:11
+#: robeward/web/templates/settings/lists.html:68
 msgid "Name"
 msgstr ""
 
@@ -845,10 +943,6 @@ msgid "Who the pattern is for, e.g. women, kids."
 msgstr ""
 
 #: robeward/web/templates/patterns/form.html:192
-msgid "Tags"
-msgstr ""
-
-#: robeward/web/templates/patterns/form.html:192
 msgid "Anything else you want to find it by."
 msgstr ""
 
@@ -866,6 +960,7 @@ msgstr ""
 
 #: robeward/web/templates/patterns/form.html:240
 #: robeward/web/templates/patterns/form.html:312
+#: robeward/web/templates/settings/lists.html:94
 msgid "Choose…"
 msgstr ""
 
@@ -1012,5 +1107,224 @@ msgstr ""
 
 #: robeward/web/templates/patterns/form.html:408
 msgid "Waiting for uploads to finish…"
+msgstr ""
+
+#: robeward/web/templates/settings/_tabs.html:2
+#: robeward/web/templates/settings/_tabs.html:4
+#: robeward/web/templates/settings/lists.html:2
+msgid "Lists"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:8
+msgid "Add an entry"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:18
+msgid "Smallest to largest, separated by commas, e.g. 0, 2, 4, 6."
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:22
+#: robeward/web/templates/settings/sizes.html:67
+msgid "Add"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:27
+msgid "No tags yet. Tags you add to patterns appear here."
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:30
+msgid "Hidden entries stay on the patterns that use them but aren’t offered when editing patterns or filtering the library."
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:48
+#, python-format
+msgid "Default name: %(name)s"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:51
+msgid "Built-in"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:52
+msgid "Hidden"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:56
+#: robeward/web/templates/settings/sizes.html:24
+#, fuzzy, python-format
+msgid "Used by %(num)s pattern"
+msgid_plural "Used by %(num)s patterns"
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/settings/lists.html:59
+#, fuzzy, python-format
+msgid "%(num)s size"
+msgid_plural "%(num)s sizes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/settings/lists.html:71
+#: robeward/web/templates/settings/sizes.html:33
+msgid "Rename"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:77
+msgid "Reset to default name"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:82
+msgid "Show"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:84
+msgid "Hide"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:91
+msgid "Merge into"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:99
+msgid "Merge"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:103
+#, python-format
+msgid "Moves “%(name)s” from %(num)s pattern to the chosen entry, then hides “%(name)s”."
+msgid_plural "Moves “%(name)s” from %(num)s patterns to the chosen entry, then hides “%(name)s”."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/settings/lists.html:105
+#, python-format
+msgid "Moves “%(name)s” from %(num)s pattern to the chosen entry, then deletes “%(name)s”."
+msgid_plural "Moves “%(name)s” from %(num)s patterns to the chosen entry, then deletes “%(name)s”."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/settings/lists.html:107
+msgid "Where a size already has a value for the chosen measurement, that value is kept."
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:114
+#: robeward/web/templates/settings/sizes.html:38
+msgid "Delete…"
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:119
+#, python-format
+msgid "“%(name)s” is used by %(num)s pattern. Deleting it removes its sizes from that pattern and its size chart."
+msgid_plural "“%(name)s” is used by %(num)s patterns. Deleting it removes its sizes from those patterns and their size charts."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/settings/lists.html:121
+#, python-format
+msgid "“%(name)s” is used by %(num)s pattern. Deleting it removes its values from that pattern’s size chart."
+msgid_plural "“%(name)s” is used by %(num)s patterns. Deleting it removes its values from those patterns’ size charts."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/settings/lists.html:123
+#, python-format
+msgid "“%(name)s” is used by %(num)s pattern. Deleting it removes it from that pattern."
+msgid_plural "“%(name)s” is used by %(num)s patterns. Deleting it removes it from those patterns."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/settings/lists.html:126
+#, python-format
+msgid "“%(name)s” isn’t used by any pattern."
+msgstr ""
+
+#: robeward/web/templates/settings/lists.html:130
+#, python-format
+msgid "Delete “%(name)s”"
+msgstr ""
+
+#: robeward/web/templates/settings/sizes.html:7
+msgid "All size systems"
+msgstr ""
+
+#: robeward/web/templates/settings/sizes.html:8
+#, python-format
+msgid "Sizes of %(system)s"
+msgstr ""
+
+#: robeward/web/templates/settings/sizes.html:9
+msgid "Sizes are listed from smallest to largest; ranges like “34–52” follow this order."
+msgstr ""
+
+#: robeward/web/templates/settings/sizes.html:40
+#, python-format
+msgid "Size %(label)s is used by %(num)s pattern. Deleting it removes it from that pattern and its size chart."
+msgid_plural "Size %(label)s is used by %(num)s patterns. Deleting it removes it from those patterns and their size charts."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/settings/sizes.html:42
+#, python-format
+msgid "Delete size %(label)s"
+msgstr ""
+
+#: robeward/web/templates/settings/sizes.html:59
+msgid "Add sizes"
+msgstr ""
+
+#: robeward/web/templates/settings/sizes.html:62
+msgid "Labels"
+msgstr ""
+
+#: robeward/web/templates/settings/sizes.html:64
+msgid "Added after the largest size. Separate several sizes with commas."
+msgstr ""
+
+#: robeward/web/templates/trash.html:9
+msgid "Empty trash…"
+msgstr ""
+
+#: robeward/web/templates/trash.html:11
+#, python-format
+msgid "Permanently delete %(num)s pattern and its files? This can’t be undone."
+msgid_plural "Permanently delete all %(num)s patterns and their files? This can’t be undone."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/trash.html:13
+msgid "Empty trash"
+msgstr ""
+
+#: robeward/web/templates/trash.html:21
+#, python-format
+msgid "Patterns are deleted permanently %(num)s day after they were moved to the trash."
+msgid_plural "Patterns are deleted permanently %(num)s days after they were moved to the trash."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/trash.html:32
+#, python-format
+msgid "Deleted %(date)s"
+msgstr ""
+
+#: robeward/web/templates/trash.html:37
+msgid "Restore"
+msgstr ""
+
+#: robeward/web/templates/trash.html:40
+msgid "Delete permanently…"
+msgstr ""
+
+#: robeward/web/templates/trash.html:42
+#, python-format
+msgid "Permanently delete “%(name)s” and its files? This can’t be undone."
+msgstr ""
+
+#: robeward/web/templates/trash.html:44
+msgid "Delete permanently"
+msgstr ""
+
+#: robeward/web/templates/trash.html:54
+msgid "The trash is empty."
 msgstr ""
 

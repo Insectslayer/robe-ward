@@ -19,7 +19,7 @@ from robeward.models import files as files_model
 from robeward.models import patterns as patterns_model
 from robeward.models import tags as tags_model
 from robeward.models.editor import save_pattern
-from robeward.web import pattern_form
+from robeward.web import flash, pattern_form
 from robeward.web.deps import DB, Cfg
 from robeward.web.render import is_htmx, render
 from robeward.web.routes.core import safe_next
@@ -180,7 +180,8 @@ def delete_pattern(pattern_id: int, request: Request, conn: DB):
         patterns_model.trash_pattern(conn, pattern_id)
     except NotFound:
         raise HTTPException(404) from None
-    if is_htmx(request):
-        return RedirectResponse("/", status_code=303, headers={"HX-Redirect": "/"})
-    return RedirectResponse("/", status_code=303)
+    headers = {"HX-Redirect": "/"} if is_htmx(request) else None
+    resp = RedirectResponse("/", status_code=303, headers=headers)
+    flash.set_flash(resp, "trashed", pattern_id)  # "Deleted — Undo"
+    return resp
 
