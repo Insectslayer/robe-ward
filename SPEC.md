@@ -413,6 +413,8 @@ HTML pages (full page or htmx partial depending on the `HX-Request` header):
 | GET | `/patterns/{id}/cover.webp` | Cover image. |
 | GET | `/projector/...` | Static local Pattern Projector build (§8). |
 | GET | `/suggest/{vocab}` | Autocomplete for designer, tag kinds, size systems, measurement types. |
+| POST | `/size-systems` | Create a custom size system inline from the pattern form (JSON). |
+| GET | `/about` | Version, offline statement, third-party licenses. |
 | GET | `/settings/lists/{vocab}` | Vocabulary management. |
 | POST | `/settings/lists/{vocab}` | Create entry. |
 | POST | `/settings/lists/{vocab}/{id}` | Rename, hide/show, reorder. |

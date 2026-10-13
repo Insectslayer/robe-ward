@@ -251,3 +251,15 @@ def test_index_locale_sync(conn, config):
     assert search.sync_index_locale(conn, config) is True  # first run records the locale
     assert search.sync_index_locale(conn, config) is False
     assert search.index_locale(conn) == i18n.available_locales()[0]
+
+
+def test_reindex_cli(config, conn, monkeypatch, capsys):
+    from robeward.__main__ import main
+
+    save_pattern(conn, config, PatternChanges(fields=_fields("Coat")))
+    conn.execute("DELETE FROM patterns_fts")
+    monkeypatch.setenv("ROBEWARD_DATA_DIR", str(config.data_path))
+    monkeypatch.setenv("ROBEWARD_CONFIG", str(config.data_path / "none.toml"))
+    assert main(["reindex"]) == 0
+    assert "Indexed 1 patterns" in capsys.readouterr().out
+    assert _fts(conn, "coat")
