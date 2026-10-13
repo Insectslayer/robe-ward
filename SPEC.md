@@ -1,6 +1,6 @@
 # Robe Ward — Design Spec
 
-Status: draft v2 · 2026-10-13
+Status: v1 spec · 2026-10-13
 
 ## 1. Overview
 
@@ -13,7 +13,7 @@ editing and projecting patterns. It runs on the user's computer and can be used 
 
 - Browse a pattern library as a thumbnail grid with filters and full-text search.
 - Preview patterns (cover, page thumbnails) and open any of a pattern's PDFs in full.
-- Open a pattern file in a locally hosted copy of Pattern Projector with one click.
+- Open a locally hosted copy of Pattern Projector with one click, ready to load the pattern file.
 - Add patterns one by one or in bulk; edit their metadata.
 - Find patterns by structured size or by body measurements.
 - Soft-delete patterns to a trash and restore them.
@@ -28,16 +28,19 @@ editing and projecting patterns. It runs on the user's computer and can be used 
 - Backup/export (the library folder + DB file can be copied manually; see §11).
 - Automatic metadata extraction from PDFs.
 - Editing PDFs (layering, page tiling, merging).
+- Automatic hand-off of a PDF to Pattern Projector (upstream has no way to load a file from a URL);
+  the user loads the file manually (§8). Candidate for a future version.
 - Native mobile or desktop app packaging.
 - Imperial units or unit conversion.
 - Translations other than English (the infrastructure is in place; see §9).
 
 ## 2. Platforms & deployment
 
-- **Server:** Linux and Windows. Python 3.12+.
+- **Server:** Linux and Windows. Python 3.14+.
 - **Clients:** any modern browser (Firefox, Chrome, Safari on iPad/Android tablets) on localhost or the LAN.
-- **Distribution:** a Python package run with `uv` (`uv run robeward serve`) or installed as a
-  `uv tool`. No installer in v1.
+- **Distribution:** a standard Python package (`pyproject.toml`), installed into a virtual
+  environment with pip (`python -m venv .venv`, `pip install -e .`) and started with
+  `robeward serve`. The project stays uv-compatible but doesn't require uv. No installer in v1.
 - **Network binding:** configurable host. Default `127.0.0.1`; set `host = "0.0.0.0"` to enable LAN
   access. No authentication — the home network is trusted. The README must warn about this and
   mention the Windows firewall prompt.
@@ -58,7 +61,7 @@ editing and projecting patterns. It runs on the user's computer and can be used 
 | In-browser PDF viewer | pdf.js (vendored) | Used for the preview page; "Open full PDF" uses the browser's viewer. |
 | Projector | Pattern Projector, local build | See §8. |
 | Config / paths | `platformdirs` + TOML config | |
-| Packaging / dev | `uv`, `pytest`, `ruff` | |
+| Packaging / dev | venv + pip, `pytest`, `ruff` | |
 
 Rationale for server rendering over an SPA: the library is small (hundreds of patterns), the server is
 on localhost/LAN, and htmx covers search-as-you-type, inline edits and partial reloads without a Node
@@ -103,6 +106,7 @@ open_browser = true      # open the UI on `serve`
 trash_retention_days = 0 # 0 = never auto-purge
 language = "auto"        # "auto" = negotiate from Accept-Language; or a locale code, e.g. "en"
 currency = "EUR"         # default currency for new patterns
+projector_port = 0       # 0 = serve Pattern Projector under /projector/; else on this port (§8)
 ```
 
 ## 5. Data model
@@ -302,8 +306,8 @@ first file by `sort_order`. Render page 1.
   - **Open PDF**: `GET /files/{id}/raw` with `Content-Disposition: inline` in a new tab (the browser's
     own PDF viewer).
   - **Download**: same with `attachment`.
-  - **Project**: opens the file in the local Pattern Projector (§8). Shown for every file; highlighted
-    for `projector` and `copyshop` roles.
+  - **Project**: opens the local Pattern Projector in a new tab and shows a hint for loading this
+    file there manually (§8). Shown for every file; highlighted for `projector` and `copyshop` roles.
 
 ### 6.3 Preview
 
@@ -429,15 +433,22 @@ Ward bundles a local build so projection works with no internet access.
 - **Build:** a script `scripts/build_projector.py` clones a pinned tag of the upstream repo, builds a
   static export, and copies it into `robeward/static/projector/`. The build output ships with the
   release (or is built once on install), so running the app never needs Node or the network.
-- **Serving:** mounted at `/projector/`, same origin as Robe Ward, so the projector page can fetch
-  `/files/{id}/raw` without CORS.
-- **Hand-off:** "Project" opens `/projector/?file=/files/{id}/raw` (exact parameter to match upstream)
-  in a new tab.
-  - If upstream already supports loading a PDF from a URL parameter, use it as-is.
-  - Otherwise, maintain a small patch applied at build time that reads the parameter, fetches the
-    PDF, and passes it to the same code path as the file picker.
-  - Fallback if neither works: open the local projector and offer the file via **Download**, so the
-    user can load it with the projector's own file picker.
+  The build output is not committed to the repository; the user runs the script once.
+- **Not built:** if `static/projector/` is missing, "Project" shows a dialog explaining how to run
+  `scripts/build_projector.py` instead of opening the projector; the Download/Copy path actions
+  still work.
+- **Serving:** mounted at `/projector/` (the build sets the upstream base path accordingly). If the
+  upstream build can't be served under a sub-path, the app serves it on a second local port instead
+  (`projector_port` in the config); either way it stays a stable, same-machine origin.
+- **Manual loading (v1):** upstream can't receive a file from another page, so there is no automatic
+  hand-off. "Project" on a file:
+  1. opens the local Pattern Projector in a new tab;
+  2. shows a dialog on the Robe Ward page with the file's name and role, a **Download** button (the
+     way to get the file on a tablet), and the file's full path on the server machine with a **Copy
+     path** button (for when the browser runs on the same computer);
+  3. the user picks the file with Pattern Projector's own file picker.
+- **Future:** automatic hand-off, e.g. via an upstream contribution that loads a PDF from a URL
+  parameter, or a small build-time patch. Not in v1.
 - **Language:** if upstream is localized, pass the current Robe Ward locale through (URL or its own
   setting) where supported.
 - **Offline audit:** the build script fails if the export references external hosts (scan for
@@ -459,7 +470,7 @@ require only a new catalog (and, optionally, translated vocabulary names), with 
   `{{ _('…') }}` in Jinja2 (`jinja2.ext.i18n`, `newstyle_gettext = True` for safe `%`-formatting).
 - Catalogs: `robeward/locales/<locale>/LC_MESSAGES/messages.po`, compiled `.mo` built at package
   time. Workflow via Babel: `pybabel extract` (config in `babel.cfg` covering `.py`, `.html`, and
-  the vocabulary module), `pybabel update`, `pybabel compile`. A `uv run` task wraps these.
+  the vocabulary module), `pybabel update`, `pybabel compile`. The `robeward i18n` CLI subcommand wraps these.
 - No string concatenation to build sentences; use placeholders (`_('%(count)s patterns', count=n)`
   via `ngettext`) so translators can reorder words and handle plurals (e.g. Czech has three plural forms).
 - Translator comments (`# Translators: …`) on ambiguous short strings like "Print" (the file role)
@@ -598,13 +609,12 @@ robe-ward/
 5. **Preview:** thumbnails, pdf.js viewer.
 6. **Vocabulary management** and **trash**.
 7. **Bulk import:** UI review table and CLI.
-8. **Pattern Projector:** build script, local hosting, file hand-off, offline audit.
+8. **Pattern Projector:** build script, local hosting, "Project" dialog, offline audit.
 9. **Polish:** tablet layout, `check`/`reindex` commands, README.
 
-## 15. Open questions
+## 15. Decisions & future work
 
-- Does upstream Pattern Projector already accept a PDF via URL parameter, and does its build support a
-  static export served under a sub-path (`/projector/`)? Determines whether a patch is needed (§8).
-- Should size charts also support **finished garment** measurements (alongside body measurements),
-  e.g. for choosing ease? The schema could add a `kind` column to `measurement_types`.
-- Is the seeded list of size systems and garment types the right starting set?
+- Size charts hold **body measurements only**; finished-garment measurements aren't planned.
+- The seeded size systems, garment types, audiences and measurement types are the v1 starting set;
+  they can be changed in later migrations (by slug) or by the user via Settings → Lists.
+- Future versions: automatic PDF hand-off to Pattern Projector, backup/export, further languages.
