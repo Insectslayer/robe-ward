@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="{{ html_lang() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "selfRequestsOnly": true}'>
+  <title>{% block title %}{{ _("Robe Ward") }}{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', path='img/icon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+  <script type="application/json" id="i18n-catalog">{{ js_catalog|tojson }}</script>
+  <script src="{{ url_for('static', path='vendor/htmx.min.js') }}" defer></script>
+  <script src="{{ url_for('static', path='js/app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+  <script src="{{ url_for('static', path='vendor/alpine-csp.min.js') }}" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">{{ _("Robe Ward") }}</a>
+    <nav class="site-nav" aria-label="{{ _('Main') }}">
+      {% set nav = [
+        ("/", _("Library")),
+        ("/patterns/new", _("Add pattern")),
+        ("/import", _("Import")),
+        ("/trash", _("Trash")),
+        ("/settings/lists/garment_type", _("Settings")),
+      ] %}
+      {% for href, label in nav %}
+        <a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+
+  <main id="main" class="{% block main_class %}container{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <span>{{ _("Robe Ward") }}</span>
+    <a href="/about">{{ _("About") }}</a>
+    {% if available_locales|length > 1 %}
+      <form method="post" action="/lang" class="lang-switch">
+        <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+        <label for="lang-select">{{ _("Language") }}</label>
+        <select id="lang-select" name="lang">
+          {% for loc in available_locales %}
+            <option value="{{ loc }}"{% if loc == locale %} selected{% endif %}>{{ locale_display_name(loc) }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit">{{ _("Change") }}</button>
+      </form>
+    {% endif %}
+  </footer>
+</body>
+</html>

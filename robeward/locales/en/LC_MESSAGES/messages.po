@@ -1,0 +1,363 @@
+# English translations for Robe Ward.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the Robe Ward project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Robe Ward VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-10-13 23:59+0200\n"
+"PO-Revision-Date: 2026-10-13 23:59+0200\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: robeward/i18n_js.py:13
+msgid "Loading…"
+msgstr ""
+
+#: robeward/i18n_js.py:14
+msgid "Something went wrong. Please try again."
+msgstr ""
+
+#: robeward/i18n_js.py:15
+msgid "Remove"
+msgstr ""
+
+#: robeward/i18n_js.py:16
+#, python-format
+msgid "Create “%(name)s”"
+msgstr ""
+
+#: robeward/i18n_js.py:17
+msgid "No matches"
+msgstr ""
+
+#: robeward/i18n_js.py:22
+#, python-format
+msgid "%(count)s file"
+msgid_plural "%(count)s files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/vocab.py:14
+msgctxt "garment type"
+msgid "Dress"
+msgstr ""
+
+#: robeward/vocab.py:15
+msgctxt "garment type"
+msgid "Skirt"
+msgstr ""
+
+#: robeward/vocab.py:16
+msgctxt "garment type"
+msgid "Trousers"
+msgstr ""
+
+#: robeward/vocab.py:17
+msgctxt "garment type"
+msgid "Shorts"
+msgstr ""
+
+#: robeward/vocab.py:18
+msgctxt "garment type"
+msgid "Jumpsuit"
+msgstr ""
+
+#: robeward/vocab.py:19
+msgctxt "garment type"
+msgid "Top"
+msgstr ""
+
+#: robeward/vocab.py:20
+msgctxt "garment type"
+msgid "Shirt"
+msgstr ""
+
+#: robeward/vocab.py:21
+msgctxt "garment type"
+msgid "T-shirt"
+msgstr ""
+
+#: robeward/vocab.py:22
+msgctxt "garment type"
+msgid "Blouse"
+msgstr ""
+
+#: robeward/vocab.py:23
+msgctxt "garment type"
+msgid "Jacket"
+msgstr ""
+
+#: robeward/vocab.py:24
+msgctxt "garment type"
+msgid "Coat"
+msgstr ""
+
+#: robeward/vocab.py:25
+msgctxt "garment type"
+msgid "Vest"
+msgstr ""
+
+#: robeward/vocab.py:26
+msgctxt "garment type"
+msgid "Cardigan"
+msgstr ""
+
+#: robeward/vocab.py:27
+msgctxt "garment type"
+msgid "Sweater"
+msgstr ""
+
+#: robeward/vocab.py:28
+msgctxt "garment type"
+msgid "Hoodie"
+msgstr ""
+
+#: robeward/vocab.py:29
+msgctxt "garment type"
+msgid "Underwear"
+msgstr ""
+
+#: robeward/vocab.py:30
+msgctxt "garment type"
+msgid "Swimwear"
+msgstr ""
+
+#: robeward/vocab.py:31
+msgctxt "garment type"
+msgid "Sleepwear"
+msgstr ""
+
+#: robeward/vocab.py:32
+msgctxt "garment type"
+msgid "Activewear"
+msgstr ""
+
+#: robeward/vocab.py:33
+msgctxt "garment type"
+msgid "Accessory"
+msgstr ""
+
+#: robeward/vocab.py:34
+msgctxt "garment type"
+msgid "Bag"
+msgstr ""
+
+#: robeward/vocab.py:35
+msgctxt "garment type"
+msgid "Hat"
+msgstr ""
+
+#: robeward/vocab.py:39
+msgctxt "audience"
+msgid "Women"
+msgstr ""
+
+#: robeward/vocab.py:40
+msgctxt "audience"
+msgid "Men"
+msgstr ""
+
+#: robeward/vocab.py:41
+msgctxt "audience"
+msgid "Unisex"
+msgstr ""
+
+#: robeward/vocab.py:42
+msgctxt "audience"
+msgid "Kids"
+msgstr ""
+
+#: robeward/vocab.py:43
+msgctxt "audience"
+msgid "Teens"
+msgstr ""
+
+#: robeward/vocab.py:44
+msgctxt "audience"
+msgid "Baby"
+msgstr ""
+
+#: robeward/vocab.py:45
+msgctxt "audience"
+msgid "Plus size"
+msgstr ""
+
+#: robeward/vocab.py:46
+msgctxt "audience"
+msgid "Maternity"
+msgstr ""
+
+#: robeward/vocab.py:50
+msgctxt "size system"
+msgid "EU women"
+msgstr ""
+
+#: robeward/vocab.py:51
+msgctxt "size system"
+msgid "EU men"
+msgstr ""
+
+#: robeward/vocab.py:52
+msgctxt "size system"
+msgid "Letter sizes"
+msgstr ""
+
+#: robeward/vocab.py:53
+msgctxt "size system"
+msgid "Kids (height in cm)"
+msgstr ""
+
+#: robeward/vocab.py:54
+msgctxt "size system"
+msgid "US women"
+msgstr ""
+
+#: robeward/vocab.py:55
+msgctxt "size system"
+msgid "UK women"
+msgstr ""
+
+#: robeward/vocab.py:59
+msgctxt "measurement"
+msgid "Height"
+msgstr ""
+
+#: robeward/vocab.py:60
+msgctxt "measurement"
+msgid "Bust"
+msgstr ""
+
+#: robeward/vocab.py:61
+msgctxt "measurement"
+msgid "High bust"
+msgstr ""
+
+#: robeward/vocab.py:62
+msgctxt "measurement"
+msgid "Underbust"
+msgstr ""
+
+#: robeward/vocab.py:63
+msgctxt "measurement"
+msgid "Waist"
+msgstr ""
+
+#: robeward/vocab.py:64
+msgctxt "measurement"
+msgid "High hip"
+msgstr ""
+
+#: robeward/vocab.py:65
+msgctxt "measurement"
+msgid "Hip"
+msgstr ""
+
+#: robeward/vocab.py:66
+msgctxt "measurement"
+msgid "Neck"
+msgstr ""
+
+#: robeward/vocab.py:67
+msgctxt "measurement"
+msgid "Shoulder width"
+msgstr ""
+
+#: robeward/vocab.py:68
+msgctxt "measurement"
+msgid "Back length"
+msgstr ""
+
+#: robeward/vocab.py:69
+msgctxt "measurement"
+msgid "Arm length"
+msgstr ""
+
+#: robeward/vocab.py:70
+msgctxt "measurement"
+msgid "Inseam"
+msgstr ""
+
+#: robeward/vocab.py:71
+msgctxt "measurement"
+msgid "Thigh"
+msgstr ""
+
+#: robeward/vocab.py:75
+msgctxt "file role"
+msgid "Instructions"
+msgstr ""
+
+#: robeward/vocab.py:76
+msgctxt "file role"
+msgid "Print (A4/Letter)"
+msgstr ""
+
+#: robeward/vocab.py:77
+msgctxt "file role"
+msgid "Copyshop (large format)"
+msgstr ""
+
+#: robeward/vocab.py:78
+msgctxt "file role"
+msgid "Projector"
+msgstr ""
+
+#: robeward/vocab.py:79
+msgctxt "file role"
+msgid "Other"
+msgstr ""
+
+#: robeward/web/templates/base.html:7 robeward/web/templates/base.html:18
+#: robeward/web/templates/base.html:38
+msgid "Robe Ward"
+msgstr ""
+
+#: robeward/web/templates/base.html:19
+msgid "Main"
+msgstr ""
+
+#: robeward/web/templates/base.html:21 robeward/web/templates/home.html:3
+msgid "Library"
+msgstr ""
+
+#: robeward/web/templates/base.html:22
+msgid "Add pattern"
+msgstr ""
+
+#: robeward/web/templates/base.html:23
+msgid "Import"
+msgstr ""
+
+#: robeward/web/templates/base.html:24
+msgid "Trash"
+msgstr ""
+
+#: robeward/web/templates/base.html:25
+msgid "Settings"
+msgstr ""
+
+#: robeward/web/templates/base.html:39
+msgid "About"
+msgstr ""
+
+#: robeward/web/templates/base.html:43
+msgid "Language"
+msgstr ""
+
+#: robeward/web/templates/base.html:49
+msgid "Change"
+msgstr ""
+
+#: robeward/web/templates/home.html:4
+msgid "Your pattern library is empty."
+msgstr ""
+

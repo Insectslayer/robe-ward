@@ -502,7 +502,7 @@ require only a new catalog (and, optionally, translated vocabulary names), with 
 - Numeric inputs accept the locale's decimal separator (`92,5` and `92.5` both parse in a
   comma-decimal locale); parsing happens server-side with Babel's `parse_decimal`. Inputs use
   `inputmode="decimal"` rather than `type="number"` to avoid browser-specific locale behavior.
-- Units are always SI and are rendered by a `|length` filter, e.g. `value_cm|length("cm")` → "92,5 cm"
+- Units are always SI and are rendered by a `|si` filter, e.g. `value_cm|si("cm")` → "92,5 cm"
   with a locale-appropriate non-breaking space.
 - Sorting text (names, designers, vocabulary entries) uses a locale-aware key in Python (casefold +
   diacritic-insensitive), not SQLite `NOCASE`, which is ASCII-only. A custom SQLite collation
