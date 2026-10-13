@@ -439,3 +439,19 @@ def test_vocab_tag_ids(conn):
     term = search.parse_query("dres")[0]
     assert tags.find_tag(conn, "garment_type", "dress")["id"] in search.vocab_tag_ids(conn, term)
     assert search.vocab_tag_ids(conn, search.parse_query("dres ")[0]) == []
+
+
+def test_hidden_vocabulary_not_offered(client, conn, config):
+    dress = tag_id(conn, "garment_type", "dress")
+    make(conn, config, "Ella", garment=[dress])
+    neck = mtype(conn, "neck")
+    letter = system(conn, "letter")["id"]
+    with transaction(conn):
+        conn.execute("UPDATE tags SET is_hidden = 1 WHERE id = ?", (dress,))
+        conn.execute("UPDATE measurement_types SET is_hidden = 1 WHERE id = ?", (neck,))
+        conn.execute("UPDATE size_systems SET is_hidden = 1 WHERE id = ?", (letter,))
+    html = client.get("/").text
+    assert f'name="gt" value="{dress}"' not in html
+    assert f'name="m_{neck}"' not in html
+    assert "Letter sizes" not in html
+    assert "Ella" in html  # the pattern keeps its hidden garment type

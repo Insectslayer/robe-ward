@@ -13,6 +13,7 @@
 
   const STORAGE_KEY = "robeward.library.measurements";
   const DEFAULT_SORT = "added";
+  const DEFAULT_TOLERANCE = 2; // cm, as robeward.sizes.DEFAULT_TOLERANCE_CM
 
   function readStored() {
     try {
@@ -126,7 +127,8 @@
       const values = params.getAll(key).filter((v) => v !== "");
       const measurement = key === "tol" || key.startsWith("m_");
       if (!values.length || (measurement && !fitOn) ||
-          (key === "sort" && values[0] === DEFAULT_SORT)) {
+          (key === "sort" && values[0] === DEFAULT_SORT) ||
+          (key === "tol" && RW.parseNumber(values[0]) === DEFAULT_TOLERANCE)) {
         params.delete(key);
       }
     }
