@@ -46,7 +46,10 @@
 }
 .import-label { display: block; font-weight: 600; font-size: 0.85rem; margin-block-end: 0.15rem; }
 .import-row .duplicate-warning { margin: 0.5rem 0; }
+.import-row input[type="text"], .import-row select { font-weight: 400; }
 .import-files-toggle { margin-block-start: 0.25rem; }
+.import-files-toggle::before { content: "▸"; color: var(--muted); }
+.import-files-toggle[aria-expanded="true"]::before { content: "▾"; }
 .import-files { margin-block-start: 0.5rem; border-block-start: 1px solid var(--border); }
 .import-file {
   display: grid;
