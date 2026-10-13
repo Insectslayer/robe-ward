@@ -6,16 +6,22 @@ the index. The index locale is the configured language, or the first available l
 with language = "auto" (SPEC §5.3); it's stored in app_meta, and a change triggers a
 full rebuild at startup (`sync_index_locale`).
 
-Query building (FTS queries, multi-locale vocabulary matching) is added by the library
-milestone.
+Query building for the library search box: `parse_query` splits user input into terms
+(never producing FTS5 syntax), `search_condition` turns them into an SQL condition on
+`patterns p` that matches every term against the index or, per SPEC §9.4, against the
+names of built-in vocabulary entries in all available locales.
 """
 
 from __future__ import annotations
 
+import re
 import sqlite3
+import unicodedata
+from dataclasses import dataclass
 
 from robeward import i18n, vocab
 from robeward.config import Config
+from robeward.models.common import match_key
 
 META_KEY = "fts_locale"
 
@@ -98,3 +104,91 @@ def sync_index_locale(conn: sqlite3.Connection, config: Config) -> bool:
         raise
     conn.execute("COMMIT")
     return True
+
+
+# --- query building ------------------------------------------------------------------------
+
+# Token characters as the unicode61 tokenizer sees them: letters, digits (and the combining
+# marks it folds away); everything else separates tokens.
+_TOKEN = re.compile(r"[^\W_]+")
+MAX_TERMS = 12
+MAX_QUERY_LEN = 200
+
+
+@dataclass(frozen=True)
+class Term:
+    text: str  # normalized (casefolded, diacritics removed)
+    prefix: bool  # match as a prefix (the last term while typing)
+
+    def fts(self) -> str:
+        """The term as an FTS5 string literal (with `*` for prefix queries). The text
+        only holds token characters, so quoting makes any input safe."""
+        return f'"{self.text}"' + ("*" if self.prefix else "")
+
+
+def parse_query(text: str | None) -> list[Term]:
+    """Split a search box value into terms. The last term is a prefix term unless the
+    input ends with whitespace (search-as-you-type)."""
+    text = (text or "")[:MAX_QUERY_LEN]
+    words = [match_key(w) for w in _TOKEN.findall(unicodedata.normalize("NFC", text))]
+    words = [w for w in words if w][:MAX_TERMS]
+    trailing_space = bool(text) and text[-1].isspace()
+    return [Term(w, prefix=(i == len(words) - 1 and not trailing_space))
+            for i, w in enumerate(words)]
+
+
+def fts_query(terms: list[Term]) -> str:
+    """An FTS5 MATCH expression requiring every term (implicit AND)."""
+    return " ".join(t.fts() for t in terms)
+
+
+def _vocab_tokens(conn: sqlite3.Connection) -> list[tuple[int, set[str]]]:
+    """[(tag_id, {normalized name tokens})] for built-in tags: the tokens of their names
+    in every available locale (and of a user-given name)."""
+    out = []
+    for row in conn.execute("SELECT id, kind, slug, name FROM tags WHERE slug IS NOT NULL"):
+        names = vocab.all_locale_names(row["kind"], row["slug"])
+        if row["name"]:
+            names.append(row["name"])
+        tokens = {match_key(t) for n in names for t in _TOKEN.findall(n)}
+        tokens.discard("")
+        if tokens:
+            out.append((row["id"], tokens))
+    return out
+
+
+def vocab_tag_ids(conn: sqlite3.Connection, term: Term,
+                  vocab_tokens: list[tuple[int, set[str]]] | None = None) -> list[int]:
+    """Built-in tags whose name in any available locale contains the term as a word (or a
+    word starting with it, for a prefix term)."""
+    if vocab_tokens is None:
+        vocab_tokens = _vocab_tokens(conn)
+    out = []
+    for tag_id, tokens in vocab_tokens:
+        if term.text in tokens or (term.prefix and any(t.startswith(term.text)
+                                                       for t in tokens)):
+            out.append(tag_id)
+    return out
+
+
+def search_condition(conn: sqlite3.Connection, text: str | None,
+                     alias: str = "p") -> tuple[str, list] | None:
+    """SQL condition (and parameters) on the patterns table `alias` that is true when
+    every search term matches the pattern's index row or one of its tags' names in any
+    locale. None when the input contains no searchable terms."""
+    terms = parse_query(text)
+    if not terms:
+        return None
+    vocab_tokens = _vocab_tokens(conn)
+    parts: list[str] = []
+    params: list = []
+    for term in terms:
+        cond = f"{alias}.id IN (SELECT rowid FROM patterns_fts WHERE patterns_fts MATCH ?)"
+        params.append(term.fts())
+        tag_ids = vocab_tag_ids(conn, term, vocab_tokens)
+        if tag_ids:
+            cond = (f"({cond} OR {alias}.id IN (SELECT pattern_id FROM pattern_tags "
+                    f"WHERE tag_id IN ({','.join('?' * len(tag_ids))})))")
+            params.extend(tag_ids)
+        parts.append(cond)
+    return " AND ".join(parts), params

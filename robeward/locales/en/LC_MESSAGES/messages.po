@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Robe Ward VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-14 00:22+0200\n"
+"POT-Creation-Date: 2026-10-14 00:33+0200\n"
 "PO-Revision-Date: 2026-10-13 23:59+0200\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -85,6 +85,31 @@ msgid_plural "%(count)s files will be deleted when you save."
 msgstr[0] ""
 msgstr[1] ""
 
+#: robeward/library.py:31
+msgid "Recently added"
+msgstr ""
+
+#: robeward/library.py:32 robeward/web/templates/patterns/form.html:174
+#: robeward/web/templates/patterns/form.html:253
+msgid "Name"
+msgstr ""
+
+#: robeward/library.py:33 robeward/web/templates/patterns/form.html:179
+msgid "Designer"
+msgstr ""
+
+#: robeward/library.py:35
+msgid "Recently updated"
+msgstr ""
+
+#: robeward/library.py:36
+msgid "Rating"
+msgstr ""
+
+#: robeward/library.py:37
+msgid "Fabric needed"
+msgstr ""
+
 #: robeward/pdf.py:32
 msgid "US Letter"
 msgstr ""
@@ -94,35 +119,35 @@ msgstr ""
 msgid "%(width)s × %(height)s mm"
 msgstr ""
 
-#: robeward/sizes.py:72
+#: robeward/sizes.py:74
 msgid "Enter a name for the size system."
 msgstr ""
 
-#: robeward/sizes.py:74
+#: robeward/sizes.py:76
 msgid "The name is too long."
 msgstr ""
 
-#: robeward/sizes.py:79
+#: robeward/sizes.py:81
 msgid "A size system with this name already exists."
 msgstr ""
 
-#: robeward/sizes.py:82
+#: robeward/sizes.py:84
 msgid "Enter at least one size."
 msgstr ""
 
-#: robeward/sizes.py:84
+#: robeward/sizes.py:86
 msgid "Too many sizes."
 msgstr ""
 
-#: robeward/sizes.py:86
+#: robeward/sizes.py:88
 msgid "A size label is too long."
 msgstr ""
 
-#: robeward/sizes.py:88
+#: robeward/sizes.py:90
 msgid "Each size can only be listed once."
 msgstr ""
 
-#: robeward/sizes.py:190
+#: robeward/sizes.py:192 robeward/sizes.py:340
 #, python-format
 msgid "%(system)s %(sizes)s"
 msgstr ""
@@ -482,7 +507,7 @@ msgstr ""
 
 #: robeward/web/templates/about.html:2 robeward/web/templates/about.html:5
 #: robeward/web/templates/base.html:7 robeward/web/templates/base.html:18
-#: robeward/web/templates/base.html:38
+#: robeward/web/templates/base.html:38 robeward/web/templates/library.html:6
 #: robeward/web/templates/patterns/detail.html:2
 #: robeward/web/templates/patterns/form.html:61
 msgid "Robe Ward"
@@ -525,11 +550,12 @@ msgstr ""
 msgid "Main"
 msgstr ""
 
-#: robeward/web/templates/base.html:21 robeward/web/templates/home.html:5
+#: robeward/web/templates/base.html:21 robeward/web/templates/library.html:6
+#: robeward/web/templates/library.html:15
 msgid "Library"
 msgstr ""
 
-#: robeward/web/templates/base.html:22 robeward/web/templates/home.html:6
+#: robeward/web/templates/base.html:22 robeward/web/templates/library.html:16
 #: robeward/web/templates/patterns/form.html:61
 #: robeward/web/templates/patterns/form.html:68
 #: robeward/web/templates/patterns/form.html:406
@@ -556,12 +582,136 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
-#: robeward/web/templates/home.html:27
-msgid "Your pattern library is empty."
+#: robeward/web/templates/library.html:25
+#: robeward/web/templates/library.html:160
+msgid "Filters"
 msgstr ""
 
-#: robeward/web/templates/home.html:28
-msgid "Add your first pattern"
+#: robeward/web/templates/library.html:26
+msgid "Close filters"
+msgstr ""
+
+#: robeward/web/templates/library.html:47
+#: robeward/web/templates/patterns/form.html:190
+msgid "Garment type"
+msgstr ""
+
+#: robeward/web/templates/library.html:48
+#: robeward/web/templates/patterns/form.html:191
+msgid "Audience"
+msgstr ""
+
+#: robeward/web/templates/library.html:49
+msgid "Patterns must have all selected tags."
+msgstr ""
+
+#: robeward/web/templates/library.html:49
+#: robeward/web/templates/patterns/form.html:192
+msgid "Tags"
+msgstr ""
+
+#: robeward/web/templates/library.html:52
+#: robeward/web/templates/patterns/detail.html:79
+#: robeward/web/templates/patterns/form.html:284
+msgid "Size"
+msgstr ""
+
+#: robeward/web/templates/library.html:53
+msgid "Size system"
+msgstr ""
+
+#: robeward/web/templates/library.html:55
+#: robeward/web/templates/library.html:116
+#: robeward/web/templates/library.html:121
+msgid "Any"
+msgstr ""
+
+#: robeward/web/templates/library.html:62
+msgid "Patterns that include any of the selected sizes."
+msgstr ""
+
+#: robeward/web/templates/library.html:76
+msgid "Fits my measurements"
+msgstr ""
+
+#: robeward/web/templates/library.html:79
+msgid "Only patterns with a size that fits"
+msgstr ""
+
+#: robeward/web/templates/library.html:81
+msgid "Body measurements in cm. Every entered measurement must match the size chart within the tolerance."
+msgstr ""
+
+#: robeward/web/templates/library.html:89
+#: robeward/web/templates/library.html:106
+msgid "cm"
+msgstr ""
+
+#: robeward/web/templates/library.html:98
+msgid "More measurements"
+msgstr ""
+
+#: robeward/web/templates/library.html:103
+msgid "Tolerance (±)"
+msgstr ""
+
+#: robeward/web/templates/library.html:112
+msgid "Difficulty"
+msgstr ""
+
+#: robeward/web/templates/library.html:114
+#: robeward/web/templates/patterns/form.html:207
+msgid "From"
+msgstr ""
+
+#: robeward/web/templates/library.html:119
+#: robeward/web/templates/patterns/form.html:216
+msgid "To"
+msgstr ""
+
+#: robeward/web/templates/library.html:128
+#: robeward/web/templates/library.html:129
+#: robeward/web/templates/partials/library_cards.html:27
+#: robeward/web/templates/patterns/detail.html:19
+msgid "Made"
+msgstr ""
+
+#: robeward/web/templates/library.html:129
+msgid "All patterns"
+msgstr ""
+
+#: robeward/web/templates/library.html:129
+msgid "Not made yet"
+msgstr ""
+
+#: robeward/web/templates/library.html:137
+msgid "Favorites only"
+msgstr ""
+
+#: robeward/web/templates/library.html:142
+msgid "Show results"
+msgstr ""
+
+#: robeward/web/templates/library.html:143
+#: robeward/web/templates/partials/library_results.html:15
+#: robeward/web/templates/partials/library_results.html:35
+msgid "Clear filters"
+msgstr ""
+
+#: robeward/web/templates/library.html:148
+msgid "Patterns"
+msgstr ""
+
+#: robeward/web/templates/library.html:151
+msgid "Search patterns"
+msgstr ""
+
+#: robeward/web/templates/library.html:153
+msgid "Search name, designer, fabric, tags…"
+msgstr ""
+
+#: robeward/web/templates/library.html:164
+msgid "Sort by"
 msgstr ""
 
 #: robeward/web/templates/partials/favorite_button.html:6
@@ -577,18 +727,72 @@ msgstr ""
 msgid "Favorite"
 msgstr ""
 
-#: robeward/web/templates/patterns/detail.html:6
+#: robeward/web/templates/partials/library_cards.html:4
+msgid "Show previous patterns"
+msgstr ""
+
+#: robeward/web/templates/partials/library_cards.html:23
 #, python-format
-msgid "Cover of %(name)s"
-msgstr ""
+msgid "Fits size %(sizes)s"
+msgid_plural "Fits sizes %(sizes)s"
+msgstr[0] ""
+msgstr[1] ""
 
-#: robeward/web/templates/patterns/detail.html:19
-msgid "Made"
-msgstr ""
-
+#: robeward/web/templates/partials/library_cards.html:28
 #: robeward/web/templates/patterns/detail.html:20
 #, python-format
 msgid "Difficulty %(level)s/5"
+msgstr ""
+
+#: robeward/web/templates/partials/library_cards.html:36
+msgid "Show more patterns"
+msgstr ""
+
+#: robeward/web/templates/partials/library_results.html:6
+msgid "Your pattern library is empty."
+msgstr ""
+
+#: robeward/web/templates/partials/library_results.html:8
+msgid "Add your first pattern"
+msgstr ""
+
+#: robeward/web/templates/partials/library_results.html:9
+msgid "Import several patterns"
+msgstr ""
+
+#: robeward/web/templates/partials/library_results.html:14
+#, fuzzy, python-format
+msgid "%(count)s pattern"
+msgid_plural "%(count)s patterns"
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/partials/library_results.html:19
+msgid "Showing patterns that have no size chart for the entered measurements."
+msgstr ""
+
+#: robeward/web/templates/partials/library_results.html:20
+msgid "Show patterns that fit"
+msgstr ""
+
+#: robeward/web/templates/partials/library_results.html:24
+#, python-format
+msgid "%(count)s pattern has no size chart for these measurements."
+msgid_plural "%(count)s patterns have no size chart for these measurements."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/templates/partials/library_results.html:25
+msgid "List them"
+msgstr ""
+
+#: robeward/web/templates/partials/library_results.html:34
+msgid "No patterns match your search and filters."
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:6
+#, python-format
+msgid "Cover of %(name)s"
 msgstr ""
 
 #: robeward/web/templates/patterns/detail.html:21
@@ -685,11 +889,6 @@ msgstr ""
 
 #: robeward/web/templates/patterns/detail.html:74
 msgid "Body measurements in cm."
-msgstr ""
-
-#: robeward/web/templates/patterns/detail.html:79
-#: robeward/web/templates/patterns/form.html:284
-msgid "Size"
 msgstr ""
 
 #: robeward/web/templates/patterns/detail.html:98
@@ -815,21 +1014,8 @@ msgstr ""
 msgid "Move down"
 msgstr ""
 
-#: robeward/web/templates/patterns/form.html:174
-#: robeward/web/templates/patterns/form.html:253
-msgid "Name"
-msgstr ""
-
-#: robeward/web/templates/patterns/form.html:179
-msgid "Designer"
-msgstr ""
-
 #: robeward/web/templates/patterns/form.html:183
 msgid "Difficulty (1–5)"
-msgstr ""
-
-#: robeward/web/templates/patterns/form.html:190
-msgid "Garment type"
 msgstr ""
 
 #: robeward/web/templates/patterns/form.html:190
@@ -837,27 +1023,11 @@ msgid "A pattern can have several, e.g. dress and top."
 msgstr ""
 
 #: robeward/web/templates/patterns/form.html:191
-msgid "Audience"
-msgstr ""
-
-#: robeward/web/templates/patterns/form.html:191
 msgid "Who the pattern is for, e.g. women, kids."
 msgstr ""
 
 #: robeward/web/templates/patterns/form.html:192
-msgid "Tags"
-msgstr ""
-
-#: robeward/web/templates/patterns/form.html:192
 msgid "Anything else you want to find it by."
-msgstr ""
-
-#: robeward/web/templates/patterns/form.html:207
-msgid "From"
-msgstr ""
-
-#: robeward/web/templates/patterns/form.html:216
-msgid "To"
 msgstr ""
 
 #: robeward/web/templates/patterns/form.html:237

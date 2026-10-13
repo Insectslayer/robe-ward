@@ -87,7 +87,8 @@ def test_add_pattern_and_detail(client, conn, config, tmp_path):
     stored = storage.library_file(config, files.list_files(conn, pid)[0]["stored_path"])
     again = upload(client, tmp_path, data=stored.read_bytes())
     assert again["duplicates"][0]["pattern_id"] == pid
-    assert client.get("/").text.count(f'href="/patterns/{pid}"') == 1
+    # One library card: cover and title link.
+    assert client.get("/").text.count(f'href="/patterns/{pid}"') == 2
 
 
 def test_validation_errors_keep_input(client, conn, tmp_path):
