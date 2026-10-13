@@ -7,7 +7,7 @@ from importlib.metadata import PackageNotFoundError, version
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from robeward import i18n, sizes
+from robeward import i18n, projector, sizes
 from robeward.i18n_js import JS_MESSAGES, JS_PLURALS
 from robeward.models import patterns as patterns_model
 from robeward.models import tags as tags_model
@@ -46,7 +46,16 @@ def home(request: Request, conn: DB):
 
 @router.get("/about")
 def about(request: Request):
-    return render(request, "about.html", {"version": app_version()})
+    proj = projector.status(request.app.state.config)
+    license_text = None
+    if proj.built and proj.has_license:
+        try:
+            license_text = (proj.directory / projector.LICENSE_FILE).read_text(
+                encoding="utf-8", errors="replace")[:20000]
+        except OSError:
+            license_text = None
+    return render(request, "about.html", {"version": app_version(), "projector": proj,
+                                          "projector_license": license_text})
 
 
 @router.post("/lang")

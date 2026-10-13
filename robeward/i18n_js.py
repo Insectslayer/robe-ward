@@ -23,6 +23,13 @@ JS_MESSAGES: list[str] = [
     N_("Keep it to add it anyway, or remove it to skip."),
     N_("Please wait until all uploads have finished."),
     N_("%(measurement)s for size %(size)s, in cm"),
+    # PDF preview (static/js/preview.js)
+    N_("The PDF could not be displayed. Use “Open PDF” to view it in the browser."),
+    N_("This page could not be displayed."),
+    N_("Page %(num)s"),
+    # Project dialog (static/js/projector.js)
+    N_("Path copied."),
+    N_("Couldn't copy automatically. The path is selected: copy it with Ctrl+C (⌘C on a Mac)."),
 ]
 
 # (singular, plural) pairs; `t()` picks the form with Intl.PluralRules.

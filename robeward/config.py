@@ -29,6 +29,9 @@ class Config:
     language: str = "auto"
     currency: str = "EUR"
     projector_port: int = 0
+    # Directory of the Pattern Projector build (empty = robeward/static/projector,
+    # where scripts/build_projector.py puts it).
+    projector_dir: str = ""
     max_upload_mb: int = 500
     # Extra hostnames accepted in the Host header (besides localhost, IP literals
     # and this machine's hostname).
