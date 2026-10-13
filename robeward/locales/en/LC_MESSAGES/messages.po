@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Robe Ward VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-13 23:59+0200\n"
+"POT-Creation-Date: 2026-10-14 00:15+0200\n"
 "PO-Revision-Date: 2026-10-13 23:59+0200\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -26,7 +26,8 @@ msgstr ""
 msgid "Something went wrong. Please try again."
 msgstr ""
 
-#: robeward/i18n_js.py:15
+#: robeward/i18n_js.py:15 robeward/web/templates/patterns/form.html:156
+#: robeward/web/templates/patterns/form.html:203
 msgid "Remove"
 msgstr ""
 
@@ -39,12 +40,92 @@ msgstr ""
 msgid "No matches"
 msgstr ""
 
+#: robeward/i18n_js.py:19
+#, python-format
+msgid "Remove %(name)s"
+msgstr ""
+
+#: robeward/i18n_js.py:20
+msgid "The file is too large."
+msgstr ""
+
+#: robeward/i18n_js.py:21
+#, python-format
+msgid "Remove “%(name)s” from this pattern? The stored file is deleted when you save."
+msgstr ""
+
 #: robeward/i18n_js.py:22
+msgid "This file is already in your library:"
+msgstr ""
+
+#: robeward/i18n_js.py:23
+msgid "Keep it to add it anyway, or remove it to skip."
+msgstr ""
+
+#: robeward/i18n_js.py:24
+msgid "Please wait until all uploads have finished."
+msgstr ""
+
+#: robeward/i18n_js.py:25
+#, python-format
+msgid "%(measurement)s for size %(size)s, in cm"
+msgstr ""
+
+#: robeward/i18n_js.py:30
 #, python-format
 msgid "%(count)s file"
 msgid_plural "%(count)s files"
 msgstr[0] ""
 msgstr[1] ""
+
+#: robeward/i18n_js.py:31
+#, python-format
+msgid "%(count)s file will be deleted when you save."
+msgid_plural "%(count)s files will be deleted when you save."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/pdf.py:32
+msgid "US Letter"
+msgstr ""
+
+#: robeward/pdf.py:139
+#, python-format
+msgid "%(width)s × %(height)s mm"
+msgstr ""
+
+#: robeward/sizes.py:72
+msgid "Enter a name for the size system."
+msgstr ""
+
+#: robeward/sizes.py:74
+msgid "The name is too long."
+msgstr ""
+
+#: robeward/sizes.py:79
+msgid "A size system with this name already exists."
+msgstr ""
+
+#: robeward/sizes.py:82
+msgid "Enter at least one size."
+msgstr ""
+
+#: robeward/sizes.py:84
+msgid "Too many sizes."
+msgstr ""
+
+#: robeward/sizes.py:86
+msgid "A size label is too long."
+msgstr ""
+
+#: robeward/sizes.py:88
+msgid "Each size can only be listed once."
+msgstr ""
+
+#: robeward/sizes.py:190
+#, python-format
+msgid "%(system)s %(sizes)s"
+msgstr ""
 
 #: robeward/vocab.py:14
 msgctxt "garment type"
@@ -316,20 +397,142 @@ msgctxt "file role"
 msgid "Other"
 msgstr ""
 
+#: robeward/web/pattern_form.py:172
+#, python-format
+msgid "Enter a number, e.g. %(example)s."
+msgstr ""
+
+#: robeward/web/pattern_form.py:179
+msgid "This value is out of range."
+msgstr ""
+
+#: robeward/web/pattern_form.py:189
+#, python-format
+msgid "Choose a value between %(min)s and %(max)s."
+msgstr ""
+
+#: robeward/web/pattern_form.py:201
+msgid "Enter a name."
+msgstr ""
+
+#: robeward/web/pattern_form.py:204
+#, python-format
+msgid "This is too long (at most %(max)s characters)."
+msgstr ""
+
+#: robeward/web/pattern_form.py:216
+msgid "Enter a three-letter currency code, e.g. EUR."
+msgstr ""
+
+#: robeward/web/pattern_form.py:225
+msgid "Enter a valid date."
+msgstr ""
+
+#: robeward/web/pattern_form.py:229
+msgid "Enter a web address starting with http:// or https://."
+msgstr ""
+
+#: robeward/web/pattern_form.py:234
+msgid "A tag name is too long."
+msgstr ""
+
+#: robeward/web/pattern_form.py:255
+msgid "Some size chart values aren't valid measurements in cm."
+msgstr ""
+
+#: robeward/web/pattern_form.py:262
+msgid "A file label is too long."
+msgstr ""
+
+#: robeward/web/pattern_form.py:268 robeward/web/routes/patterns.py:101
+msgid "An uploaded file has expired. Please upload it again."
+msgstr ""
+
+#: robeward/web/pattern_form.py:274
+msgid "Choose an image to upload."
+msgstr ""
+
+#: robeward/web/pattern_form.py:309
+#, python-format
+msgid "%(num)s page"
+msgid_plural "%(num)s pages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/web/routes/files.py:64
+#, python-format
+msgid "The file is larger than %(max)s MB."
+msgstr ""
+
+#: robeward/web/routes/files.py:68
+msgid "This is not a PDF file, or it can't be opened."
+msgstr ""
+
+#: robeward/web/routes/files.py:72
+msgid "No file was uploaded."
+msgstr ""
+
+#: robeward/web/routes/patterns.py:73
+msgid "The image could not be read. Use a JPEG, PNG or WebP file."
+msgstr ""
+
+#: robeward/web/routes/patterns.py:75
+msgid "The image is too large."
+msgstr ""
+
+#: robeward/web/templates/about.html:2 robeward/web/templates/about.html:5
 #: robeward/web/templates/base.html:7 robeward/web/templates/base.html:18
 #: robeward/web/templates/base.html:38
+#: robeward/web/templates/patterns/detail.html:2
+#: robeward/web/templates/patterns/form.html:61
 msgid "Robe Ward"
+msgstr ""
+
+#: robeward/web/templates/about.html:2 robeward/web/templates/base.html:39
+msgid "About"
+msgstr ""
+
+#: robeward/web/templates/about.html:6
+#, python-format
+msgid "Version %(version)s"
+msgstr ""
+
+#: robeward/web/templates/about.html:7
+msgid "A personal library for sewing patterns. Robe Ward runs entirely on your own computer: it never contacts the internet, and all scripts, styles and images are served locally."
+msgstr ""
+
+#: robeward/web/templates/about.html:9
+msgid "Third-party software"
+msgstr ""
+
+#: robeward/web/templates/about.html:11
+msgid "BSD Zero Clause License"
+msgstr ""
+
+#: robeward/web/templates/about.html:12
+msgid "MIT License"
+msgstr ""
+
+#: robeward/web/templates/about.html:13
+msgid "Apache License 2.0"
+msgstr ""
+
+#: robeward/web/templates/about.html:17
+msgid "Server-side components include FastAPI, Jinja, Babel, pypdfium2 (PDFium) and Pillow, each under its own open-source license."
 msgstr ""
 
 #: robeward/web/templates/base.html:19
 msgid "Main"
 msgstr ""
 
-#: robeward/web/templates/base.html:21 robeward/web/templates/home.html:3
+#: robeward/web/templates/base.html:21 robeward/web/templates/home.html:5
 msgid "Library"
 msgstr ""
 
-#: robeward/web/templates/base.html:22
+#: robeward/web/templates/base.html:22 robeward/web/templates/home.html:6
+#: robeward/web/templates/patterns/form.html:61
+#: robeward/web/templates/patterns/form.html:68
+#: robeward/web/templates/patterns/form.html:406
 msgid "Add pattern"
 msgstr ""
 
@@ -345,10 +548,6 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: robeward/web/templates/base.html:39
-msgid "About"
-msgstr ""
-
 #: robeward/web/templates/base.html:43
 msgid "Language"
 msgstr ""
@@ -357,7 +556,461 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
-#: robeward/web/templates/home.html:4
+#: robeward/web/templates/home.html:27
 msgid "Your pattern library is empty."
+msgstr ""
+
+#: robeward/web/templates/home.html:28
+msgid "Add your first pattern"
+msgstr ""
+
+#: robeward/web/templates/partials/favorite_button.html:6
+msgid "Remove from favorites"
+msgstr ""
+
+#: robeward/web/templates/partials/favorite_button.html:6
+msgid "Add to favorites"
+msgstr ""
+
+#: robeward/web/templates/partials/favorite_button.html:8
+#: robeward/web/templates/patterns/form.html:357
+msgid "Favorite"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:6
+#, python-format
+msgid "Cover of %(name)s"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:19
+msgid "Made"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:20
+#, python-format
+msgid "Difficulty %(level)s/5"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:21
+#, python-format
+msgid "Rating %(rating)s/5"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:24
+msgid "Edit"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:26
+msgid "Delete"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:34
+#: robeward/web/templates/patterns/form.html:94
+#: robeward/web/templates/patterns/form.html:198
+msgid "Sizes"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:40
+msgid "No sizes entered."
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:45
+#: robeward/web/templates/patterns/form.html:96
+#: robeward/web/templates/patterns/form.html:323
+msgid "Materials"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:47
+#: robeward/web/templates/patterns/form.html:324
+msgid "Recommended fabrics"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:48
+#: robeward/web/templates/patterns/form.html:325
+msgid "Fabric requirement"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:49
+msgid "Fabric width"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:50
+msgid "Fabric needed for the largest size"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:51
+#: robeward/web/templates/patterns/form.html:330
+msgid "Notions"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:54
+msgid "Nothing entered yet."
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:59
+msgid "Provenance"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:61
+msgid "Source"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:62
+msgid "Purchased"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:63
+#: robeward/web/templates/patterns/form.html:339
+msgid "Price"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:64
+#: robeward/web/templates/patterns/form.html:349
+msgid "License"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:65
+msgid "Added"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:66
+msgid "Last changed"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:73
+#: robeward/web/templates/patterns/form.html:95
+#: robeward/web/templates/patterns/form.html:273
+msgid "Size chart"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:74
+msgid "Body measurements in cm."
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:79
+#: robeward/web/templates/patterns/form.html:284
+msgid "Size"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:98
+#: robeward/web/templates/patterns/form.html:98
+#: robeward/web/templates/patterns/form.html:364
+#: robeward/web/templates/patterns/form.html:365
+msgid "Notes"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:104
+#: robeward/web/templates/patterns/form.html:99
+#: robeward/web/templates/patterns/form.html:106
+msgid "Files"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:117
+msgid "Preview"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:118
+msgid "Open PDF"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:119
+msgid "Download"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:121
+msgid "Project"
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:127
+msgid "No files yet."
+msgstr ""
+
+#: robeward/web/templates/patterns/detail.html:127
+msgid "Add files"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:24
+msgid "Not set"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:61
+msgid "Edit pattern"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:68
+#, python-format
+msgid "Edit “%(name)s”"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:73
+msgid "This pattern was changed somewhere else (for example on another device) after you opened this form, so your changes were not saved."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:74
+msgid "Reload the pattern"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:75
+msgid "Reloading discards the changes below; copy anything you want to keep first."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:79
+msgid "Please correct the highlighted fields."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:91
+msgid "Sections"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:92
+#: robeward/web/templates/patterns/form.html:171
+msgid "Basics"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:93
+#: robeward/web/templates/patterns/form.html:189
+msgid "Garment & audience"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:97
+#: robeward/web/templates/patterns/form.html:335
+msgid "Provenance & tracking"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:100
+#: robeward/web/templates/patterns/form.html:372
+msgid "Cover"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:109
+msgid "Drag PDF files here, or"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:110
+msgid "Choose files…"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:113
+#, python-format
+msgid "PDF only, up to %(max)s MB per file."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:137
+msgid "Role"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:145
+msgid "Label"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:147
+msgid "e.g. A4 with seam allowance"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:154
+msgid "Move up"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:155
+msgid "Move down"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:174
+#: robeward/web/templates/patterns/form.html:253
+msgid "Name"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:179
+msgid "Designer"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:183
+msgid "Difficulty (1–5)"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:190
+msgid "Garment type"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:190
+msgid "A pattern can have several, e.g. dress and top."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:191
+msgid "Audience"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:191
+msgid "Who the pattern is for, e.g. women, kids."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:192
+msgid "Tags"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:192
+msgid "Anything else you want to find it by."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:207
+msgid "From"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:216
+msgid "To"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:237
+msgid "Add size system"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:240
+#: robeward/web/templates/patterns/form.html:312
+msgid "Choose…"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:244
+msgid "New custom size system…"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:250
+msgid "New size system"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:255
+msgid "e.g. Named Clothing"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:258
+msgid "Sizes, smallest first"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:260
+msgid "e.g. 0, 2, 4, 6, 8, 10, 12"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:261
+msgid "Separate sizes with commas."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:266
+msgid "Create size system"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:267
+#: robeward/web/templates/patterns/form.html:407
+msgid "Cancel"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:274
+msgid "Body measurements in cm for each size."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:276
+msgid "Select the pattern's sizes above to fill in its size chart."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:310
+msgid "Add measurement"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:325
+msgid "Free text in metres and centimetres, e.g. “2.4 m at 140 cm width (size 40)”."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:327
+msgid "Fabric width (cm)"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:327
+msgid "Optional: the width the requirement refers to."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:328
+msgid "Fabric needed for the largest size (m)"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:328
+msgid "Optional: used to sort and filter by fabric need."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:330
+msgid "Zips, buttons, interfacing…"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:337
+msgid "Source (web address)"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:337
+msgid "Only stored; Robe Ward never opens it by itself."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:338
+msgid "Purchase date"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:341
+msgid "Currency"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:349
+msgid "e.g. personal use, small-batch commercial"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:353
+msgid "I've made this"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:355
+msgid "Rating (1–5)"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:365
+msgid "Markdown formatting is supported: **bold**, *italic*, lists, links."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:374
+msgid "Current cover"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:378
+msgid "Automatic: first page of a file"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:380
+msgid "File"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:382
+msgid "Choose automatically (instructions first)"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:391
+msgid "Upload an image"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:394
+msgid "An image has been uploaded and will be used when you save."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:395
+msgid "Choose a new image to replace the current one."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:396
+msgid "Cover image"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:397
+msgid "JPEG, PNG or WebP. It's resized to at most 1200 pixels."
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:406
+msgid "Save"
+msgstr ""
+
+#: robeward/web/templates/patterns/form.html:408
+msgid "Waiting for uploads to finish…"
 msgstr ""
 

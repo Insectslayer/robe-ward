@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}{{ pattern.name }} · {{ _("Robe Ward") }}{% endblock %}
+{% block content %}
+<article class="pattern-detail">
+  <header class="detail-header">
+    <img class="detail-cover" src="{{ cover_url }}" alt="{{ _('Cover of %(name)s', name=pattern.name) }}" width="240" height="320">
+    <div class="detail-head-text">
+      <div class="title-row">
+        <h1>{{ pattern.name }}</h1>
+        {% include "partials/favorite_button.html" %}
+      </div>
+      {% if pattern.designer %}<p class="designer">{{ pattern.designer }}</p>{% endif %}
+      <div class="chips">
+        {% for t in tags.garment_type %}<span class="chip accent">{{ t.display_name }}</span>{% endfor %}
+        {% for t in tags.audience %}<span class="chip">{{ t.display_name }}</span>{% endfor %}
+        {% for t in tags.general %}<span class="chip tag">#{{ t.display_name }}</span>{% endfor %}
+      </div>
+      <div class="badges">
+        {% if pattern.is_made %}<span class="badge ok">✓ {{ _("Made") }}</span>{% endif %}
+        {% if pattern.difficulty %}<span class="badge">{% trans level=pattern.difficulty %}Difficulty {{ level }}/5{% endtrans %}</span>{% endif %}
+        {% if pattern.rating %}<span class="badge">{% trans rating=pattern.rating %}Rating {{ rating }}/5{% endtrans %}</span>{% endif %}
+      </div>
+      <div class="actions">
+        <a class="button primary" href="/patterns/{{ pattern.id }}/edit">{{ _("Edit") }}</a>
+        <form method="post" action="/patterns/{{ pattern.id }}/delete" class="inline-form">
+          <button type="submit" class="danger">{{ _("Delete") }}</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <div class="detail-panels">
+    <section class="card panel">
+      <h2>{{ _("Sizes") }}</h2>
+      {% if size_groups %}
+        <ul class="plain">
+          {% for g in size_groups %}<li>{{ g.text }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">{{ _("No sizes entered.") }}</p>
+      {% endif %}
+    </section>
+
+    <section class="card panel">
+      <h2>{{ _("Materials") }}</h2>
+      <dl class="meta">
+        {% if pattern.fabrics %}<dt>{{ _("Recommended fabrics") }}</dt><dd class="pre-line">{{ pattern.fabrics }}</dd>{% endif %}
+        {% if pattern.fabric_requirement %}<dt>{{ _("Fabric requirement") }}</dt><dd>{{ pattern.fabric_requirement }}</dd>{% endif %}
+        {% if pattern.fabric_width_cm %}<dt>{{ _("Fabric width") }}</dt><dd>{{ pattern.fabric_width_cm|si("cm") }}</dd>{% endif %}
+        {% if pattern.fabric_length_max_m %}<dt>{{ _("Fabric needed for the largest size") }}</dt><dd>{{ pattern.fabric_length_max_m|si("m") }}</dd>{% endif %}
+        {% if pattern.notions %}<dt>{{ _("Notions") }}</dt><dd class="pre-line">{{ pattern.notions }}</dd>{% endif %}
+      </dl>
+      {% if not (pattern.fabrics or pattern.fabric_requirement or pattern.fabric_width_cm or pattern.fabric_length_max_m or pattern.notions) %}
+        <p class="muted">{{ _("Nothing entered yet.") }}</p>
+      {% endif %}
+    </section>
+
+    <section class="card panel">
+      <h2>{{ _("Provenance") }}</h2>
+      <dl class="meta">
+        {% if pattern.source_url %}<dt>{{ _("Source") }}</dt><dd><a href="{{ pattern.source_url }}" rel="noreferrer noopener" target="_blank" class="break">{{ pattern.source_url }}</a></dd>{% endif %}
+        {% if pattern.purchase_date %}<dt>{{ _("Purchased") }}</dt><dd>{{ pattern.purchase_date|date }}</dd>{% endif %}
+        {% if pattern.price is not none %}<dt>{{ _("Price") }}</dt><dd>{{ pattern.price|money(pattern.currency) }}</dd>{% endif %}
+        {% if pattern.license %}<dt>{{ _("License") }}</dt><dd>{{ pattern.license }}</dd>{% endif %}
+        <dt>{{ _("Added") }}</dt><dd>{{ pattern.created_at|date }}</dd>
+        <dt>{{ _("Last changed") }}</dt><dd>{{ pattern.updated_at|datetime }}</dd>
+      </dl>
+    </section>
+  </div>
+
+  {% if chart %}
+    <section class="card panel">
+      <h2>{{ _("Size chart") }}</h2>
+      <p class="hint">{{ _("Body measurements in cm.") }}</p>
+      <div class="table-scroll">
+        <table class="size-chart">
+          <thead>
+            <tr>
+              <th scope="col">{{ _("Size") }}</th>
+              {% for m in chart.columns %}<th scope="col" class="num">{{ m.display_name }}</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in chart.rows %}
+              <tr>
+                <th scope="row">{{ row.size.label }}{% if size_groups|length > 1 %} <span class="muted small">{{ row.system.display_name }}</span>{% endif %}</th>
+                {% for value in row["values"] %}<td class="num">{{ value|num if value is not none else "–" }}</td>{% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if pattern.notes %}
+    <section class="card panel notes">
+      <h2>{{ _("Notes") }}</h2>
+      <div class="prose">{{ pattern.notes|markdown }}</div>
+    </section>
+  {% endif %}
+
+  <section class="card panel">
+    <h2>{{ _("Files") }}</h2>
+    {% if files %}
+      <ul class="detail-files">
+        {% for f in files %}
+          {% set r = f.row %}
+          <li class="detail-file{% if r.role in ('projector', 'copyshop') %} projectable{% endif %}">
+            <div class="file-info">
+              <span class="chip">{{ r.role|file_role }}</span>
+              <strong class="break">{{ r.label or r.original_filename }}</strong>
+              {% if r.label %}<span class="muted small break">{{ r.original_filename }}</span>{% endif %}
+              <span class="muted small">{{ f.details }}</span>
+            </div>
+            <div class="actions">
+              <a class="button small" href="/files/{{ r.id }}/preview">{{ _("Preview") }}</a>
+              <a class="button small" href="/files/{{ r.id }}/raw" target="_blank" rel="noopener">{{ _("Open PDF") }}</a>
+              <a class="button small" href="/files/{{ r.id }}/raw?download=1" download>{{ _("Download") }}</a>
+              <button type="button" class="small js-project{% if r.role in ('projector', 'copyshop') %} primary{% endif %}"
+                      data-file-id="{{ r.id }}" data-file-name="{{ r.original_filename }}">{{ _("Project") }}</button>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">{{ _("No files yet.") }} <a href="/patterns/{{ pattern.id }}/edit#sec-files">{{ _("Add files") }}</a></p>
+    {% endif %}
+  </section>
+</article>
+{% endblock %}

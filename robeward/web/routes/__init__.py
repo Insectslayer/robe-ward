@@ -1,5 +1,5 @@
 """Route modules. Each exposes `router`; add new ones to ROUTERS."""
 
-from robeward.web.routes import core
+from robeward.web.routes import core, files, patterns, suggest
 
-ROUTERS = [core.router]
+ROUTERS = [core.router, patterns.router, files.router, suggest.router]

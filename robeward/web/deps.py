@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterator
+from typing import Annotated
 
-from fastapi import Request
+from fastapi import Depends, Request
 
 from robeward.config import Config
 from robeward.db import connect
@@ -22,3 +23,8 @@ def get_db(request: Request) -> Iterator[sqlite3.Connection]:
         yield conn
     finally:
         conn.close()
+
+
+# Annotated aliases for route signatures (avoids calls in argument defaults).
+DB = Annotated[sqlite3.Connection, Depends(get_db)]
+Cfg = Annotated[Config, Depends(get_config)]

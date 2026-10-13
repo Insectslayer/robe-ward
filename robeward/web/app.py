@@ -136,7 +136,14 @@ class SecurityLocaleMiddleware:
 def create_app(config: Config) -> FastAPI:
     config.ensure_dirs()
     i18n.enable_pseudo_locale(config.pseudo_locale)
-    init_db(config.db_path).close()
+    from robeward import search
+
+    conn = init_db(config.db_path)
+    try:
+        if search.sync_index_locale(conn, config):
+            log.info("Rebuilt the search index")
+    finally:
+        conn.close()
 
     from robeward import maintenance
 

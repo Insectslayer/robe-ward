@@ -1,0 +1,411 @@
+{% extends "base.html" %}
+{% macro field_error(name) %}{% if errors.get(name) %}<p class="error" id="err-{{ name }}">{{ errors[name] }}</p>{% endif %}{% endmacro %}
+{% macro text_field(name, label, hint=None, type="text", attrs="") %}
+  <div class="field{% if errors.get(name) %} has-error{% endif %}">
+    <label for="f-{{ name }}">{{ label }}</label>
+    <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ v[name] }}" {{ attrs|safe }}
+      {%- if errors.get(name) %} aria-invalid="true" aria-describedby="err-{{ name }}"{% endif %}>
+    {% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+    {{ field_error(name) }}
+  </div>
+{% endmacro %}
+{% macro textarea(name, label, hint=None, rows=3) %}
+  <div class="field{% if errors.get(name) %} has-error{% endif %}">
+    <label for="f-{{ name }}">{{ label }}</label>
+    <textarea id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}">{{ v[name] }}</textarea>
+    {% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+    {{ field_error(name) }}
+  </div>
+{% endmacro %}
+{% macro level_select(name, label) %}
+  <div class="field{% if errors.get(name) %} has-error{% endif %}">
+    <label for="f-{{ name }}">{{ label }}</label>
+    <select id="f-{{ name }}" name="{{ name }}">
+      <option value="">{{ _("Not set") }}</option>
+      {% for n in range(1, 6) %}
+        <option value="{{ n }}"{% if v[name] == n|string %} selected{% endif %}>{{ n }}</option>
+      {% endfor %}
+    </select>
+    {{ field_error(name) }}
+  </div>
+{% endmacro %}
+{% macro tag_input(kind, label, hint) %}
+  {% set fname = tag_fields[kind] %}
+  <div class="field tag-input" x-data="tagInput" data-kind="{{ kind }}" data-field="{{ fname }}">
+    <label for="ti-{{ kind }}">{{ label }}</label>
+    <div class="tag-input-box" @click="focusInput()">
+      <template x-for="(tag, i) in selected" :key="tag.value">
+        <span class="chip accent">
+          <span x-text="tag.name"></span>
+          <button type="button" class="chip-remove" @click="remove(i)" :aria-label="removeLabel(tag)">×</button>
+          <input type="hidden" :name="field" :value="tag.value">
+        </span>
+      </template>
+      <input id="ti-{{ kind }}" type="text" x-ref="input" x-model="query" autocomplete="off"
+             role="combobox" aria-autocomplete="list" aria-controls="ti-{{ kind }}-list"
+             :aria-expanded="open ? 'true' : 'false'"
+             @input="onInput()" @keydown="onKeydown($event)" @focus="onFocus()" @blur="onBlur()">
+    </div>
+    <ul id="ti-{{ kind }}-list" class="tag-options" role="listbox" x-show="open" x-cloak>
+      <template x-for="(opt, i) in options" :key="opt.value">
+        <li role="option" :class="optionClass(i)" :aria-selected="i === active ? 'true' : 'false'"
+            @mousedown.prevent="choose(opt)" x-text="optionLabel(opt)"></li>
+      </template>
+      <li class="muted" x-show="options.length === 0" x-text="noMatchesText()"></li>
+    </ul>
+    <p class="hint">{{ hint }}</p>
+    {{ field_error(fname) }}
+  </div>
+{% endmacro %}
+
+{% block title %}{{ _("Edit pattern") if pattern else _("Add pattern") }} · {{ _("Robe Ward") }}{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', path='js/pattern_form.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>{% if pattern %}{% trans name=pattern.name %}Edit “{{ name }}”{% endtrans %}{% else %}{{ _("Add pattern") }}{% endif %}</h1>
+</div>
+
+{% if conflict %}
+  <div class="flash error" role="alert">
+    <p>{{ _("This pattern was changed somewhere else (for example on another device) after you opened this form, so your changes were not saved.") }}</p>
+    <p><a class="button" href="/patterns/{{ pattern.id }}/edit">{{ _("Reload the pattern") }}</a>
+      <span class="muted">{{ _("Reloading discards the changes below; copy anything you want to keep first.") }}</span></p>
+  </div>
+{% elif errors %}
+  <div class="flash error" role="alert">
+    {{ _("Please correct the highlighted fields.") }}
+    {% if errors.get("form") %}<p>{{ errors["form"] }}</p>{% endif %}
+  </div>
+{% endif %}
+
+<script type="application/json" id="pattern-form-data">{{ form_data|tojson }}</script>
+
+<form class="pattern-form" method="post" enctype="multipart/form-data"
+      action="{{ '/patterns/%d'|format(pattern.id) if pattern else '/patterns' }}"
+      x-data="patternForm" @submit="onSubmit($event)">
+  <input type="hidden" name="updated_at" value="{{ state.updated_at }}">
+
+  <nav class="form-toc" aria-label="{{ _('Sections') }}">
+    <a href="#sec-basics">{{ _("Basics") }}</a>
+    <a href="#sec-garment">{{ _("Garment & audience") }}</a>
+    <a href="#sec-sizes">{{ _("Sizes") }}</a>
+    <a href="#sec-chart">{{ _("Size chart") }}</a>
+    <a href="#sec-materials">{{ _("Materials") }}</a>
+    <a href="#sec-provenance">{{ _("Provenance & tracking") }}</a>
+    <a href="#sec-notes">{{ _("Notes") }}</a>
+    <a href="#sec-files">{{ _("Files") }}</a>
+    <a href="#sec-cover">{{ _("Cover") }}</a>
+  </nav>
+
+  {# ---------------------------------------------------------------- Files first when adding #}
+  {% set files_section %}
+  <fieldset id="sec-files" class="{% if errors.get('files') %}has-error{% endif %}">
+    <legend>{{ _("Files") }}</legend>
+    <div class="dropzone" :class="dropzoneClass()"
+         @dragover.prevent="onDragOver()" @dragleave="onDragLeave()" @drop.prevent="onDrop($event)">
+      <p>{{ _("Drag PDF files here, or") }}
+        <button type="button" class="button" @click="pickFiles()">{{ _("Choose files…") }}</button></p>
+      <input class="visually-hidden" type="file" x-ref="fileInput" multiple accept="application/pdf,.pdf"
+             @change="onFilesChosen($event)" tabindex="-1" aria-hidden="true">
+      <p class="hint">{% trans max=config.max_upload_mb %}PDF only, up to {{ max }} MB per file.{% endtrans %}</p>
+    </div>
+    {{ field_error("files") }}
+
+    <ol class="file-list">
+      <template x-for="(f, i) in files" :key="f.key">
+        <li class="file-row card" :class="fileRowClass(f)">
+          <div class="file-main">
+            <div class="file-name">
+              <strong x-text="f.name"></strong>
+              <span class="muted small" x-text="f.details"></span>
+            </div>
+            <progress max="100" :value="f.progress" x-show="f.pending"></progress>
+            <p class="error" x-show="f.error" x-text="f.error"></p>
+            <div class="duplicate-warning" x-show="hasDuplicates(f)">
+              <span x-text="duplicateText()"></span>
+              <template x-for="d in f.duplicates" :key="d.pattern_id">
+                <a :href="duplicateHref(d)" target="_blank" x-text="d.pattern_name"></a>
+              </template>
+              <span class="muted" x-text="duplicateHint()"></span>
+            </div>
+          </div>
+          <div class="file-fields" x-show="isReady(f)">
+            <label class="compact">
+              <span>{{ _("Role") }}</span>
+              <select :name="fieldName('file_role', f)" @change="setRole(f, $event)">
+                <template x-for="r in roles" :key="r.value">
+                  <option :value="r.value" :selected="r.value === f.role" x-text="r.label"></option>
+                </template>
+              </select>
+            </label>
+            <label class="compact">
+              <span>{{ _("Label") }}</span>
+              <input type="text" :name="fieldName('file_label', f)" :value="f.label" @input="setLabel(f, $event)"
+                     placeholder="{{ _('e.g. A4 with seam allowance') }}" maxlength="120">
+            </label>
+          </div>
+          <template x-if="isReady(f)">
+            <input type="hidden" name="file_key" :value="f.key">
+          </template>
+          <div class="file-actions">
+            <button type="button" class="small" @click="moveUp(i)" :disabled="i === 0" aria-label="{{ _('Move up') }}" title="{{ _('Move up') }}">↑</button>
+            <button type="button" class="small" @click="moveDown(i)" :disabled="i === files.length - 1" aria-label="{{ _('Move down') }}" title="{{ _('Move down') }}">↓</button>
+            <button type="button" class="small danger" @click="removeFile(i)">{{ _("Remove") }}</button>
+          </div>
+        </li>
+      </template>
+    </ol>
+    <template x-for="id in removed" :key="id">
+      <input type="hidden" name="remove_file" :value="id">
+    </template>
+    <p class="hint" x-show="removed.length > 0" x-text="removedText()"></p>
+  </fieldset>
+  {% endset %}
+  {% if not pattern %}{{ files_section }}{% endif %}
+
+  {# ---------------------------------------------------------------- Basics #}
+  <fieldset id="sec-basics">
+    <legend>{{ _("Basics") }}</legend>
+    <div class="form-grid">
+      <div class="field{% if errors.get('name') %} has-error{% endif %}">
+        <label for="f-name">{{ _("Name") }}</label>
+        <input id="f-name" name="name" type="text" value="{{ v.name }}" x-ref="name" required maxlength="200"
+          {%- if errors.get('name') %} aria-invalid="true" aria-describedby="err-name"{% endif %}>
+        {{ field_error("name") }}
+      </div>
+      {{ text_field("designer", _("Designer"), attrs='list="designer-list" autocomplete="off" maxlength="200"') }}
+      <datalist id="designer-list">
+        {% for d in designers %}<option value="{{ d }}"></option>{% endfor %}
+      </datalist>
+      {{ level_select("difficulty", _("Difficulty (1–5)")) }}
+    </div>
+  </fieldset>
+
+  {# ---------------------------------------------------------------- Garment & audience #}
+  <fieldset id="sec-garment">
+    <legend>{{ _("Garment & audience") }}</legend>
+    {{ tag_input("garment_type", _("Garment type"), _("A pattern can have several, e.g. dress and top.")) }}
+    {{ tag_input("audience", _("Audience"), _("Who the pattern is for, e.g. women, kids.")) }}
+    {{ tag_input("general", _("Tags"), _("Anything else you want to find it by.")) }}
+  </fieldset>
+
+  {# ---------------------------------------------------------------- Sizes + chart (one component) #}
+  <div x-data="sizesEditor">
+    <fieldset id="sec-sizes">
+      <legend>{{ _("Sizes") }}</legend>
+      <template x-for="sys in activeSystems()" :key="sys.id">
+        <div class="size-system card">
+          <div class="size-system-head">
+            <h3 x-text="sys.name"></h3>
+            <button type="button" class="small" @click="removeSystem(sys)">{{ _("Remove") }}</button>
+          </div>
+          <div class="size-range">
+            <label class="compact">
+              <span>{{ _("From") }}</span>
+              <select @change="setRangeFrom(sys, $event)">
+                <option value="">—</option>
+                <template x-for="s in sys.sizes" :key="s.id">
+                  <option :value="s.id" :selected="isRangeFrom(sys, s)" x-text="s.label"></option>
+                </template>
+              </select>
+            </label>
+            <label class="compact">
+              <span>{{ _("To") }}</span>
+              <select @change="setRangeTo(sys, $event)">
+                <option value="">—</option>
+                <template x-for="s in sys.sizes" :key="s.id">
+                  <option :value="s.id" :selected="isRangeTo(sys, s)" x-text="s.label"></option>
+                </template>
+              </select>
+            </label>
+          </div>
+          <div class="size-checks" role="group" :aria-label="sys.name">
+            <template x-for="s in sys.sizes" :key="s.id">
+              <label class="size-check" :class="sizeCheckClass(s)">
+                <input type="checkbox" name="size" :value="s.id" :checked="isSelected(s)" @change="toggleSize(s)">
+                <span x-text="s.label"></span>
+              </label>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <div class="add-system">
+        <label class="compact" for="add-system">{{ _("Add size system") }}</label>
+        <div class="inline-controls">
+          <select id="add-system" @change="onAddSystem($event)">
+            <option value="">{{ _("Choose…") }}</option>
+            <template x-for="sys in availableSystems()" :key="sys.id">
+              <option :value="sys.id" x-text="sys.name"></option>
+            </template>
+            <option value="new">{{ _("New custom size system…") }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="new-system card" x-show="newSystemOpen" x-cloak>
+        <h3>{{ _("New size system") }}</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label for="new-system-name">{{ _("Name") }}</label>
+            <input id="new-system-name" type="text" x-model="newSystemName" maxlength="60"
+                   placeholder="{{ _('e.g. Named Clothing') }}" @keydown.enter.prevent="createSystem()">
+          </div>
+          <div class="field">
+            <label for="new-system-sizes">{{ _("Sizes, smallest first") }}</label>
+            <input id="new-system-sizes" type="text" x-model="newSystemSizes"
+                   placeholder="{{ _('e.g. 0, 2, 4, 6, 8, 10, 12') }}" @keydown.enter.prevent="createSystem()">
+            <p class="hint">{{ _("Separate sizes with commas.") }}</p>
+          </div>
+        </div>
+        <p class="error" x-show="newSystemError" x-text="newSystemError"></p>
+        <div class="actions">
+          <button type="button" class="primary" @click="createSystem()" :disabled="creating">{{ _("Create size system") }}</button>
+          <button type="button" @click="cancelNewSystem()">{{ _("Cancel") }}</button>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset id="sec-chart" class="{% if errors.get('chart') %}has-error{% endif %}">
+      <legend>{{ _("Size chart") }}</legend>
+      <p class="hint">{{ _("Body measurements in cm for each size.") }}</p>
+      {{ field_error("chart") }}
+      <p class="muted" x-show="rows().length === 0">{{ _("Select the pattern's sizes above to fill in its size chart.") }}</p>
+      <template x-for="c in columns" :key="c">
+        <input type="hidden" name="chart_col" :value="c">
+      </template>
+      <div class="table-scroll" x-show="rows().length > 0">
+        <table class="chart-grid">
+          <thead>
+            <tr>
+              <th scope="col">{{ _("Size") }}</th>
+              <template x-for="col in columnTypes()" :key="col.id">
+                <th scope="col" class="num">
+                  <span x-text="col.name"></span>
+                  <button type="button" class="chip-remove" @click="removeColumn(col)" :aria-label="removeColumnLabel(col)">×</button>
+                </th>
+              </template>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="row in rows()" :key="row.id">
+              <tr>
+                <th scope="row"><span x-text="row.label"></span> <span class="muted small" x-text="row.systemName"></span></th>
+                <template x-for="col in columnTypes()" :key="col.id">
+                  <td class="num">
+                    <input type="text" inputmode="decimal" autocomplete="off" class="cm-input"
+                           :class="cellClass(row, col)" :name="cellName(row, col)" :value="cellValue(row, col)"
+                           @input="setCell(row, col, $event)" :aria-label="cellLabel(row, col)">
+                  </td>
+                </template>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <div class="inline-controls" x-show="rows().length > 0">
+        <label class="compact" for="add-column">{{ _("Add measurement") }}</label>
+        <select id="add-column" @change="onAddColumn($event)">
+          <option value="">{{ _("Choose…") }}</option>
+          <template x-for="m in availableColumns()" :key="m.id">
+            <option :value="m.id" x-text="m.name"></option>
+          </template>
+        </select>
+      </div>
+    </fieldset>
+  </div>
+
+  {# ---------------------------------------------------------------- Materials #}
+  <fieldset id="sec-materials">
+    <legend>{{ _("Materials") }}</legend>
+    {{ textarea("fabrics", _("Recommended fabrics"), rows=2) }}
+    {{ text_field("fabric_requirement", _("Fabric requirement"), _("Free text in metres and centimetres, e.g. “2.4 m at 140 cm width (size 40)”.")) }}
+    <div class="form-grid">
+      {{ text_field("fabric_width_cm", _("Fabric width (cm)"), _("Optional: the width the requirement refers to."), attrs='inputmode="decimal" autocomplete="off"') }}
+      {{ text_field("fabric_length_max_m", _("Fabric needed for the largest size (m)"), _("Optional: used to sort and filter by fabric need."), attrs='inputmode="decimal" autocomplete="off"') }}
+    </div>
+    {{ textarea("notions", _("Notions"), _("Zips, buttons, interfacing…"), rows=2) }}
+  </fieldset>
+
+  {# ---------------------------------------------------------------- Provenance & tracking #}
+  <fieldset id="sec-provenance">
+    <legend>{{ _("Provenance & tracking") }}</legend>
+    <div class="form-grid">
+      {{ text_field("source_url", _("Source (web address)"), _("Only stored; Robe Ward never opens it by itself."), type="url", attrs='maxlength="2000"') }}
+      {{ text_field("purchase_date", _("Purchase date"), type="date") }}
+      {{ text_field("price", _("Price"), attrs='inputmode="decimal" autocomplete="off"') }}
+      <div class="field{% if errors.get('currency') %} has-error{% endif %}">
+        <label for="f-currency">{{ _("Currency") }}</label>
+        <input id="f-currency" name="currency" type="text" value="{{ v.currency }}" list="currency-list"
+               maxlength="3" autocomplete="off" class="input-short">
+        <datalist id="currency-list">
+          {% for c in currencies %}<option value="{{ c }}"></option>{% endfor %}
+        </datalist>
+        {{ field_error("currency") }}
+      </div>
+      {{ text_field("license", _("License"), _("e.g. personal use, small-batch commercial"), attrs='maxlength="200"') }}
+    </div>
+    <div class="form-grid">
+      <div class="field checkbox-field">
+        <label><input type="checkbox" name="is_made" value="1"{% if v.is_made %} checked{% endif %}> {{ _("I've made this") }}</label>
+      </div>
+      {{ level_select("rating", _("Rating (1–5)")) }}
+      <div class="field checkbox-field">
+        <label><input type="checkbox" name="is_favorite" value="1"{% if v.is_favorite %} checked{% endif %}> {{ _("Favorite") }}</label>
+      </div>
+    </div>
+  </fieldset>
+
+  {# ---------------------------------------------------------------- Notes #}
+  <fieldset id="sec-notes">
+    <legend>{{ _("Notes") }}</legend>
+    {{ textarea("notes", _("Notes"), _("Markdown formatting is supported: **bold**, *italic*, lists, links."), rows=6) }}
+  </fieldset>
+
+  {% if pattern %}{{ files_section }}{% endif %}
+
+  {# ---------------------------------------------------------------- Cover #}
+  <fieldset id="sec-cover" class="{% if errors.get('cover_image') %}has-error{% endif %}">
+    <legend>{{ _("Cover") }}</legend>
+    <div class="cover-options">
+      {% if pattern %}<img class="cover-preview" src="/patterns/{{ pattern.id }}/cover.webp?v={{ pattern.updated_at }}" alt="{{ _('Current cover') }}" width="150" height="200">{% endif %}
+      <div>
+        <div class="field">
+          <label class="radio"><input type="radio" name="cover_source" value="auto"{% if state.cover_source == "auto" %} checked{% endif %} @change="setCoverSource($event)">
+            {{ _("Automatic: first page of a file") }}</label>
+          <div class="indent" x-show="coverSource === 'auto'">
+            <label class="compact" for="f-cover-file">{{ _("File") }}</label>
+            <select id="f-cover-file" name="cover_file_key">
+              <option value="">{{ _("Choose automatically (instructions first)") }}</option>
+              <template x-for="f in readyFiles()" :key="f.key">
+                <option :value="f.key" :selected="f.key === coverFileKey" x-text="f.name"></option>
+              </template>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="radio"><input type="radio" name="cover_source" value="upload"{% if state.cover_source == "upload" %} checked{% endif %} @change="setCoverSource($event)">
+            {{ _("Upload an image") }}</label>
+          <div class="indent" x-show="coverSource === 'upload'">
+            <input type="hidden" name="cover_upload_id" value="{{ state.cover_upload_id }}">
+            {% if state.cover_upload_id %}<p class="hint">{{ _("An image has been uploaded and will be used when you save.") }}</p>
+            {% elif has_uploaded_cover %}<p class="hint">{{ _("Choose a new image to replace the current one.") }}</p>{% endif %}
+            <input type="file" name="cover_image" accept="image/jpeg,image/png,image/webp" aria-label="{{ _('Cover image') }}">
+            <p class="hint">{{ _("JPEG, PNG or WebP. It's resized to at most 1200 pixels.") }}</p>
+            {{ field_error("cover_image") }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </fieldset>
+
+  <div class="form-actions">
+    <button type="submit" class="primary">{{ _("Save") if pattern else _("Add pattern") }}</button>
+    <a class="button" href="{{ '/patterns/%d'|format(pattern.id) if pattern else '/' }}">{{ _("Cancel") }}</a>
+    <span class="muted" x-show="isUploading()" x-cloak>{{ _("Waiting for uploads to finish…") }}</span>
+  </div>
+</form>
+{% endblock %}

@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from babel import Locale
+from functools import cache
 
-from robeward import vocab
+from babel import Locale
+from markdown_it import MarkdownIt
+from markupsafe import Markup
+
+from robeward import pdf, vocab
 from robeward.i18n import PSEUDO_LOCALE
 
 
@@ -27,7 +31,37 @@ def locale_display_name(locale: str) -> str:
         return locale
 
 
+@cache
+def _markdown() -> MarkdownIt:
+    md = MarkdownIt("commonmark", {"html": False, "linkify": False, "typographer": False})
+    md.enable(["table", "strikethrough"])
+
+    def link_open(self, tokens, idx, options, env):
+        tokens[idx].attrSet("rel", "noreferrer noopener")
+        tokens[idx].attrSet("target", "_blank")
+        return self.renderToken(tokens, idx, options, env)
+
+    md.add_render_rule("link_open", link_open)
+    # Images would be fetched from wherever the URL points: render them as links instead.
+    md.disable("image")
+    return md
+
+
+def render_markdown(text: str | None) -> Markup:
+    """Notes → HTML. Raw HTML in the source is escaped; links open in a new tab without
+    a referrer; images are not loaded (zero egress)."""
+    if not text:
+        return Markup("")
+    return Markup(_markdown().render(text))
+
+
+def paper_size(row) -> str:
+    return pdf.paper_size_name(row["page_width_mm"], row["page_height_mm"])
+
+
 def install(env) -> None:
+    env.filters["markdown"] = render_markdown
+    env.filters["paper_size"] = paper_size
     env.filters["vocab_name"] = vocab_name
     env.filters["file_role"] = file_role_name
     env.globals["FILE_ROLES"] = list(vocab.FILE_ROLES)
