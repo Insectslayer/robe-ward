@@ -201,7 +201,8 @@ def is_pdf_name(filename: str) -> bool:
     return filename.casefold().endswith(".pdf")
 
 
-def _skip_reason(parts: list[str]) -> str | None:
+def skip_reason(parts: list[str]) -> str | None:
+    """Why a file (given its path components) is not imported, or None."""
     if any(p.startswith(".") for p in parts) or parts[-1].casefold() in ("thumbs.db",
                                                                           "desktop.ini"):
         return SKIP_HIDDEN
@@ -227,7 +228,7 @@ def group_files(files: Iterable[SourceFile],
         parts = split_path(src.path)
         if not parts:
             continue
-        reason = _skip_reason(parts)
+        reason = skip_reason(parts)
         if reason:
             skipped.append(SkippedFile("/".join(parts), reason, src.root))
             continue
