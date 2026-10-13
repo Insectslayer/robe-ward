@@ -72,6 +72,15 @@
 .confirm-panel { margin-block-start: 0.5rem; padding: 0.75rem; }
 .confirm-panel p { margin: 0 0 0.5rem; }
 .confirm-end { position: relative; }
+.confirm-end > .confirm-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 100%;
+  z-index: 5;
+  inline-size: max-content;
+  max-inline-size: min(26rem, calc(100vw - 2rem));
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+}
 
 .trash-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
 .trash-item {
@@ -84,4 +93,4 @@
 .trash-item img { inline-size: 60px; block-size: 80px; object-fit: cover; border-radius: 4px; }
 .trash-text { flex: 1 1 12rem; }
 .trash-item .actions { align-items: flex-start; }
-.trash-item .confirm-panel, .page-head .confirm-panel { max-inline-size: 26rem; }
+

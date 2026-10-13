@@ -10,6 +10,8 @@ Submodules:
             add_file_from_staging, update_file, reorder_files, remove_file
 - covers:   auto_cover_file, cover_image_path, stage_cover, apply_staged_cover, set_auto_cover
 - editor:   PatternChanges, FileEntry, save_pattern (everything in one transaction)
+- vocab_admin: Settings → Lists (list with usage, create, rename/reset, hide, reorder,
+            delete, merge; sizes of a size system)
 
 Sizes and size charts live in robeward.sizes, the FTS index in robeward.search.
 """
