@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Robe Ward VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-14 00:36+0200\n"
+"POT-Creation-Date: 2026-10-14 00:38+0200\n"
 "PO-Revision-Date: 2026-10-13 23:59+0200\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -71,17 +71,109 @@ msgstr ""
 msgid "%(measurement)s for size %(size)s, in cm"
 msgstr ""
 
+#: robeward/i18n_js.py:27 robeward/web/pattern_form.py:268
+#: robeward/web/routes/imports.py:201 robeward/web/routes/imports.py:219
+#: robeward/web/routes/patterns.py:105
+msgid "An uploaded file has expired. Please upload it again."
+msgstr ""
+
+#: robeward/i18n_js.py:28
+msgid "Reading files…"
+msgstr ""
+
+#: robeward/i18n_js.py:29
+#, python-format
+msgid "Uploading file %(done)s of %(total)s…"
+msgstr ""
+
 #: robeward/i18n_js.py:30
+msgid "All files of this pattern are duplicates, so it is excluded. Include it to import it anyway."
+msgstr ""
+
+#: robeward/i18n_js.py:32
+msgid "Importing…"
+msgstr ""
+
+#: robeward/i18n_js.py:33
+msgid "Imported:"
+msgstr ""
+
+#: robeward/i18n_js.py:34
+msgid "Already in your library:"
+msgstr ""
+
+#: robeward/i18n_js.py:35
+#, python-format
+msgid "Same file as %(path)s in this import."
+msgstr ""
+
+#: robeward/i18n_js.py:40
 #, python-format
 msgid "%(count)s file"
 msgid_plural "%(count)s files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:31
+#: robeward/i18n_js.py:41
 #, python-format
 msgid "%(count)s file will be deleted when you save."
 msgid_plural "%(count)s files will be deleted when you save."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/i18n_js.py:44
+#, fuzzy, python-format
+msgid "%(count)s file uploaded."
+msgid_plural "%(count)s files uploaded."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/i18n_js.py:45
+#, fuzzy, python-format
+msgid "%(count)s file was skipped."
+msgid_plural "%(count)s files were skipped."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/i18n_js.py:46
+#, python-format
+msgid "%(included)s of %(count)s file included"
+msgid_plural "%(included)s of %(count)s files included"
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/i18n_js.py:47
+#, python-format
+msgid "%(count)s file is a duplicate and excluded."
+msgid_plural "%(count)s files are duplicates and excluded."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/i18n_js.py:49
+#, fuzzy, python-format
+msgid "%(count)s row selected"
+msgid_plural "%(count)s rows selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/i18n_js.py:50
+#, fuzzy, python-format
+msgid "Import %(count)s pattern"
+msgid_plural "Import %(count)s patterns"
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/i18n_js.py:51
+#, fuzzy, python-format
+msgid "%(count)s pattern imported."
+msgid_plural "%(count)s patterns imported."
+msgstr[0] ""
+msgstr[1] ""
+
+#: robeward/i18n_js.py:52
+#, python-format
+msgid "%(count)s pattern could not be imported."
+msgid_plural "%(count)s patterns could not be imported."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -89,14 +181,16 @@ msgstr[1] ""
 msgid "Recently added"
 msgstr ""
 
-#: robeward/library.py:32 robeward/web/templates/patterns/form.html:174
+#: robeward/library.py:32 robeward/web/templates/import.html:106
+#: robeward/web/templates/patterns/form.html:174
 #: robeward/web/templates/patterns/form.html:253
 #: robeward/web/templates/settings/lists.html:11
 #: robeward/web/templates/settings/lists.html:68
 msgid "Name"
 msgstr ""
 
-#: robeward/library.py:33 robeward/web/templates/patterns/form.html:179
+#: robeward/library.py:33 robeward/web/templates/import.html:110
+#: robeward/web/templates/patterns/form.html:179
 msgid "Designer"
 msgstr ""
 
@@ -113,6 +207,7 @@ msgid "Fabric needed"
 msgstr ""
 
 #: robeward/models/vocab_admin.py:166 robeward/web/pattern_form.py:201
+#: robeward/web/routes/imports.py:167
 msgid "Enter a name."
 msgstr ""
 
@@ -509,7 +604,7 @@ msgstr ""
 msgid "Enter a web address starting with http:// or https://."
 msgstr ""
 
-#: robeward/web/pattern_form.py:234
+#: robeward/web/pattern_form.py:234 robeward/web/routes/imports.py:187
 msgid "A tag name is too long."
 msgstr ""
 
@@ -519,10 +614,6 @@ msgstr ""
 
 #: robeward/web/pattern_form.py:262
 msgid "A file label is too long."
-msgstr ""
-
-#: robeward/web/pattern_form.py:268 robeward/web/routes/patterns.py:105
-msgid "An uploaded file has expired. Please upload it again."
 msgstr ""
 
 #: robeward/web/pattern_form.py:274
@@ -549,6 +640,36 @@ msgstr ""
 msgid "No file was uploaded."
 msgstr ""
 
+#: robeward/web/routes/imports.py:50
+msgid "Not a PDF file"
+msgstr ""
+
+#: robeward/web/routes/imports.py:51
+msgid "Hidden or system file"
+msgstr ""
+
+#: robeward/web/routes/imports.py:164
+msgid "This row is invalid."
+msgstr ""
+
+#: robeward/web/routes/imports.py:169
+#, python-format
+msgid "The name is too long (at most %(max)s characters)."
+msgstr ""
+
+#: robeward/web/routes/imports.py:173
+#, python-format
+msgid "The designer is too long (at most %(max)s characters)."
+msgstr ""
+
+#: robeward/web/routes/imports.py:207
+msgid "Include at least one file."
+msgstr ""
+
+#: robeward/web/routes/imports.py:222
+msgid "This pattern could not be imported."
+msgstr ""
+
 #: robeward/web/routes/patterns.py:77
 msgid "The image could not be read. Use a JPEG, PNG or WebP file."
 msgstr ""
@@ -565,7 +686,8 @@ msgstr ""
 msgid "Audiences"
 msgstr ""
 
-#: robeward/web/routes/settings.py:29 robeward/web/templates/library.html:49
+#: robeward/web/routes/settings.py:29 robeward/web/templates/import.html:122
+#: robeward/web/templates/library.html:49
 #: robeward/web/templates/patterns/form.html:192
 msgid "Tags"
 msgstr ""
@@ -584,7 +706,8 @@ msgstr ""
 
 #: robeward/web/templates/about.html:2 robeward/web/templates/about.html:5
 #: robeward/web/templates/base.html:7 robeward/web/templates/base.html:18
-#: robeward/web/templates/base.html:49 robeward/web/templates/library.html:6
+#: robeward/web/templates/base.html:49 robeward/web/templates/import.html:26
+#: robeward/web/templates/library.html:6
 #: robeward/web/templates/patterns/detail.html:2
 #: robeward/web/templates/patterns/form.html:61
 #: robeward/web/templates/settings/lists.html:2
@@ -642,7 +765,8 @@ msgstr ""
 msgid "Add pattern"
 msgstr ""
 
-#: robeward/web/templates/base.html:23
+#: robeward/web/templates/base.html:23 robeward/web/templates/import.html:116
+#: robeward/web/templates/import.html:132
 msgid "Import"
 msgstr ""
 
@@ -667,6 +791,87 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
+#: robeward/web/templates/import.html:26 robeward/web/templates/import.html:37
+#, fuzzy, python-format
+msgid "Import patterns"
+msgstr ""
+
+#: robeward/web/templates/import.html:42
+msgid "Drag PDF files or folders here, or"
+msgstr ""
+
+#: robeward/web/templates/import.html:44
+#: robeward/web/templates/patterns/form.html:110
+msgid "Choose files…"
+msgstr ""
+
+#: robeward/web/templates/import.html:45
+msgid "Choose a folder…"
+msgstr ""
+
+#: robeward/web/templates/import.html:51
+msgid "Files in the same subfolder become one pattern named after the folder; files on their own each become a pattern. You can change this before importing."
+msgstr ""
+
+#: robeward/web/templates/import.html:52
+msgid "This browser can't choose folders; choose the files instead."
+msgstr ""
+
+#: robeward/web/templates/import.html:53
+#: robeward/web/templates/patterns/form.html:113
+#, python-format
+msgid "PDF only, up to %(max)s MB per file."
+msgstr ""
+
+#: robeward/web/templates/import.html:75
+msgid "Review"
+msgstr ""
+
+#: robeward/web/templates/import.html:76
+msgid "Sizes and size charts can be added later by editing each pattern."
+msgstr ""
+
+#: robeward/web/templates/import.html:80
+msgid "Select all"
+msgstr ""
+
+#: robeward/web/templates/import.html:82
+msgid "Merge selected"
+msgstr ""
+
+#: robeward/web/templates/import.html:86
+msgid "Designer for all patterns"
+msgstr ""
+
+#: robeward/web/templates/import.html:87
+msgid "Apply to all"
+msgstr ""
+
+#: robeward/web/templates/import.html:103
+msgid "Select"
+msgstr ""
+
+#: robeward/web/templates/import.html:120
+#: robeward/web/templates/library.html:47
+#: robeward/web/templates/patterns/form.html:190
+msgid "Garment type"
+msgstr ""
+
+#: robeward/web/templates/import.html:121
+#: robeward/web/templates/library.html:48
+#: robeward/web/templates/patterns/form.html:191
+msgid "Audience"
+msgstr ""
+
+#: robeward/web/templates/import.html:146
+#: robeward/web/templates/patterns/form.html:137
+msgid "Role"
+msgstr ""
+
+#: robeward/web/templates/import.html:154
+msgid "Split out"
+msgstr ""
+
 #: robeward/web/templates/library.html:25
 #: robeward/web/templates/library.html:160
 msgid "Filters"
@@ -674,16 +879,6 @@ msgstr ""
 
 #: robeward/web/templates/library.html:26
 msgid "Close filters"
-msgstr ""
-
-#: robeward/web/templates/library.html:47
-#: robeward/web/templates/patterns/form.html:190
-msgid "Garment type"
-msgstr ""
-
-#: robeward/web/templates/library.html:48
-#: robeward/web/templates/patterns/form.html:191
-msgid "Audience"
 msgstr ""
 
 #: robeward/web/templates/library.html:49
@@ -1067,19 +1262,6 @@ msgstr ""
 
 #: robeward/web/templates/patterns/form.html:109
 msgid "Drag PDF files here, or"
-msgstr ""
-
-#: robeward/web/templates/patterns/form.html:110
-msgid "Choose files…"
-msgstr ""
-
-#: robeward/web/templates/patterns/form.html:113
-#, python-format
-msgid "PDF only, up to %(max)s MB per file."
-msgstr ""
-
-#: robeward/web/templates/patterns/form.html:137
-msgid "Role"
 msgstr ""
 
 #: robeward/web/templates/patterns/form.html:145

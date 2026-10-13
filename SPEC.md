@@ -339,6 +339,15 @@ first file by `sort_order`. Render page 1.
   page; and a CLI command `robeward import <path>...` for large imports from the server machine.
 - **Grouping rule:** files in the same immediate subfolder become one pattern (subfolder name →
   pattern name); loose files at the top level each become their own pattern.
+  The "top level" is each picked folder, dropped folder or folder given to the CLI (its own
+  name is not used); individually picked/dropped files are loose. Files nested deeper (e.g.
+  `Ella/A0/x.pdf`) belong to their immediate-subfolder pattern (`Ella`). Non-PDF and hidden
+  or system files (`.DS_Store`, `._x.pdf`, `Thumbs.db`) are skipped and listed. A dropped
+  single pattern folder therefore yields one row per file, which the user merges.
+- Grouping runs on the server (`importer.group_files`, shared with the CLI): the page asks
+  `POST /import/proposal` which paths to upload, uploads them one by one via `POST /uploads`,
+  then posts the upload ids to `POST /import/proposal` again to get the rows. Commit posts one
+  row per `POST /import` request (each saved in its own transaction).
 - **Review table** (Alpine.js): one row per proposed pattern with editable name, designer, garment
   types, audiences and tags; expandable file list with role selectors; the ability to merge rows,
   split a file out, or exclude a row. Duplicates (by hash) are pre-excluded and marked. Sizes and
@@ -424,7 +433,8 @@ HTML pages (full page or htmx partial depending on the `HX-Request` header):
 | POST | `/trash/empty` | Empty trash. |
 | GET | `/import` | Bulk import page. |
 | POST | `/uploads` | Upload files to staging; returns inspected file info (JSON for Alpine, or partial). |
-| POST | `/import` | Commit a bulk import. |
+| POST | `/import/proposal` | Bulk import: which paths to upload / proposed patterns for staged uploads (JSON). |
+| POST | `/import` | Commit a bulk import (JSON rows; per-row results). |
 | GET | `/files/{id}/preview` | Preview page. |
 | GET | `/files/{id}/raw` | Stream the PDF (supports HTTP Range for pdf.js). `?download=1` for attachment. |
 | GET | `/files/{id}/pages/{n}.webp` | Page thumbnail (`?w=` width, clamped). |
