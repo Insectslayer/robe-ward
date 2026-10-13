@@ -265,18 +265,6 @@ dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .prose :first-child { margin-block-start: 0; }
 .prose pre { overflow-x: auto; }
 
-/* ---- temporary pattern list (home) ---- */
-
-.pattern-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
-.pattern-list-item {
-  display: grid;
-  grid-template-columns: 60px 1fr auto;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.5rem;
-}
-.pattern-list-item img { inline-size: 60px; block-size: 80px; object-fit: cover; border-radius: 4px; }
-
 /* ---- favorite toggle ---- */
 
 .favorite-form { display: inline-block; margin: 0; }

@@ -1,6 +1,5 @@
 """Size systems and sizes, a pattern's sizes, size summaries and the size chart
-(pattern_measurements). The "fits my measurements" query (library filters) belongs
-here too and is added by the library milestone.
+(pattern_measurements), and the "fits my measurements" query of the library filters.
 """
 
 from __future__ import annotations
@@ -19,6 +18,9 @@ MAX_SIZE_LABEL_LEN = 20
 MAX_SIZES_PER_SYSTEM = 100
 DEFAULT_CHART_COLUMNS = ("bust", "waist", "hip")
 RANGE_DASH = "–"
+DEFAULT_TOLERANCE_CM = 2.0
+# Absorbs float rounding at the tolerance edges (values are entered with ≤ 1 decimal).
+FIT_EPSILON_CM = 1e-6
 
 
 # --- size systems ------------------------------------------------------------------------
@@ -275,3 +277,68 @@ def chart_table(conn: sqlite3.Connection, pattern_id: int) -> dict | None:
             if any(v is not None for v in values):
                 rows.append({"size": size, "system": group["system"], "values": values})
     return {"columns": columns, "rows": rows}
+
+
+# --- "fits my measurements" ----------------------------------------------------------------
+
+def fit_subquery(measurements: Mapping[int, float],
+                 tolerance_cm: float = DEFAULT_TOLERANCE_CM) -> tuple[str, list]:
+    """SQL selecting (pattern_id, size_id) of every size whose chart matches *all* the
+    given measurements ({measurement_type_id: cm}) within ±tolerance (inclusive)."""
+    if not measurements:
+        raise ValueError("no measurements")
+    tol = abs(tolerance_cm) + FIT_EPSILON_CM
+    conds, params = [], []
+    for mtype_id, value in measurements.items():
+        conds.append("(measurement_type_id = ? AND value_cm BETWEEN ? AND ?)")
+        params.extend([mtype_id, value - tol, value + tol])
+    # The primary key makes (pattern, size, type) unique, so counting the matching rows
+    # per size tells whether every measurement matched.
+    sql = ("SELECT pattern_id, size_id FROM pattern_measurements WHERE "
+           + " OR ".join(conds)
+           + " GROUP BY pattern_id, size_id HAVING count(*) = ?")
+    params.append(len(measurements))
+    return sql, params
+
+
+def charted_subquery(mtype_ids: Iterable[int]) -> tuple[str, list]:
+    """SQL selecting the ids of patterns with at least one size whose chart has a value
+    for every given measurement type (patterns the fit filter can judge)."""
+    ids = sorted(set(mtype_ids))
+    if not ids:
+        raise ValueError("no measurement types")
+    sql = (f"SELECT DISTINCT pattern_id FROM (SELECT pattern_id FROM pattern_measurements "
+           f"WHERE measurement_type_id IN ({placeholders(ids)}) "
+           f"GROUP BY pattern_id, size_id HAVING count(*) = ?)")
+    return sql, [*ids, len(ids)]
+
+
+def fitting_sizes(conn: sqlite3.Connection, pattern_ids: Iterable[int],
+                  measurements: Mapping[int, float],
+                  tolerance_cm: float = DEFAULT_TOLERANCE_CM) -> dict[int, list[str]]:
+    """{pattern_id: [size label, …]} of the sizes that fit, in size order (patterns
+    without a fitting size are left out). Labels of sizes from several systems are
+    prefixed with the system name."""
+    ids = list(pattern_ids)
+    if not ids or not measurements:
+        return {}
+    sql, params = fit_subquery(measurements, tolerance_cm)
+    rows = conn.execute(
+        f"SELECT f.pattern_id, s.system_id, s.ordinal, s.label FROM ({sql}) f "
+        f"JOIN sizes s ON s.id = f.size_id WHERE f.pattern_id IN ({placeholders(ids)})",
+        [*params, *ids]).fetchall()
+    systems = {s["id"]: (i, s["display_name"])
+               for i, s in enumerate(list_systems(conn, include_hidden=True))}
+    per_pattern: dict[int, list] = {}
+    for pid, system_id, ordinal, label in rows:
+        order = systems.get(system_id, (len(systems), ""))[0]
+        per_pattern.setdefault(pid, []).append((order, ordinal, system_id, label))
+    out: dict[int, list[str]] = {}
+    for pid, items in per_pattern.items():
+        items.sort()
+        if len({it[2] for it in items}) > 1:
+            out[pid] = [_("%(system)s %(sizes)s") % {
+                "system": systems.get(it[2], (0, ""))[1], "sizes": it[3]} for it in items]
+        else:
+            out[pid] = [it[3] for it in items]
+    return out

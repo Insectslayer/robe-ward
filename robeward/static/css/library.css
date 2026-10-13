@@ -1,0 +1,229 @@
+/* Library page (SPEC §6.1): filter sidebar / drawer, toolbar and card grid. */
+
+.container-wide { max-inline-size: 1600px; }
+
+.lib-layout {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+/* ---- filter sidebar ---- */
+
+.lib-filters {
+  position: sticky;
+  inset-block-start: 1rem;
+  max-block-size: calc(100vh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 0.25rem;
+}
+.lib-filters-head { display: flex; align-items: center; justify-content: space-between; }
+.lib-filters-head h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+.lib-drawer-close, .lib-filter-toggle { display: none; }
+
+.lib-facet { padding: 0.75rem; margin-block-end: 0.75rem; }
+.lib-facet legend { font-size: 0.95rem; }
+.lib-facet .hint { color: var(--muted); font-size: 0.85rem; margin: 0 0 0.4rem; }
+.lib-checks { list-style: none; margin: 0; padding: 0; max-block-size: 16rem; overflow-y: auto; }
+.lib-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 400;
+  margin: 0;
+  min-block-size: 2.25rem;
+  cursor: pointer;
+}
+.lib-check-label { flex: 1; }
+.lib-check-count { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.lib-sublabel { font-weight: 600; font-size: 0.85rem; margin: 0; }
+.lib-sizes { margin-block-start: 0.5rem; }
+.lib-size-check { padding: 0.25rem 0.5rem; min-block-size: 2.25rem; }
+.lib-size-check input { inline-size: 1rem; block-size: 1rem; }
+.lib-size-check:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); }
+
+.lib-measures { display: grid; gap: 0.35rem; margin-block: 0.4rem; }
+.lib-measure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 400;
+  margin: 0;
+}
+.lib-unit-input { display: inline-flex; align-items: center; gap: 0.35rem; }
+.lib-unit-input input {
+  inline-size: 5rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.lib-more-measures summary {
+  cursor: pointer;
+  min-block-size: 2.25rem;
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+}
+.lib-fit > .lib-measure { margin-block-start: 0.5rem; }
+
+.lib-range {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.5rem;
+  align-items: center;
+}
+
+.lib-filters-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+}
+
+.lib-backdrop { display: none; }
+
+/* ---- toolbar ---- */
+
+.lib-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  margin-block-end: 0.75rem;
+}
+.lib-search { flex: 1 1 16rem; }
+.lib-search input { font-size: 1.05rem; }
+.lib-sort { display: flex; align-items: center; gap: 0.5rem; }
+.lib-sort select { inline-size: auto; }
+.lib-filter-count.is-empty { display: none; }
+
+.lib-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  margin-block-end: 0.5rem;
+}
+.lib-count { margin: 0; color: var(--muted); }
+.lib-notice {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  margin-block: 0 0.75rem;
+}
+
+.lib-results { transition: opacity 150ms ease-in; }
+.lib-results.htmx-request { opacity: 0.55; }
+
+/* ---- cards ---- */
+
+.lib-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  gap: 1rem;
+}
+.lib-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lib-cover { display: block; background: var(--surface-2); }
+.lib-cover img {
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}
+.lib-card-fav { position: absolute; inset-block-start: 0.35rem; inset-inline-end: 0.35rem; }
+.lib-card-fav .favorite-toggle {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  border-color: transparent;
+}
+.lib-card-body { padding: 0.6rem 0.75rem 0.75rem; display: flex; flex-direction: column; gap: 0.15rem; }
+.lib-card-title { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
+.lib-card-title a { color: var(--text); text-decoration: none; }
+.lib-card-title a:hover { color: var(--accent); text-decoration: underline; }
+.lib-card-designer { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.lib-card .chips, .lib-card .badges { margin-block: 0.2rem; }
+.lib-card-sizes { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.lib-card-fit { margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--ok); }
+
+.lib-pager {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  padding-block: 1rem;
+}
+.lib-empty-actions { justify-content: center; }
+
+/* ---- narrow screens: the sidebar becomes a drawer (with JS) or stacks (without) ---- */
+
+@media (max-width: 60rem) {
+  .lib-layout { grid-template-columns: minmax(0, 1fr); }
+  .lib-filters { position: static; max-block-size: none; overflow: visible; }
+
+  .has-js .lib-filter-toggle { display: inline-flex; }
+  .has-js .lib-drawer-close {
+    display: inline-flex;
+    justify-content: center;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    font-size: 1.4rem;
+    border: 0;
+    background: transparent;
+  }
+  .has-js .lib-filters {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 50;
+    inline-size: min(22rem, 88vw);
+    max-block-size: none;
+    overflow-y: auto;
+    padding: 1rem;
+    background: var(--bg);
+    box-shadow: 0 0 24px rgb(0 0 0 / 0.25);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform 200ms ease, visibility 0s linear 200ms;
+  }
+  [dir="rtl"] .has-js .lib-filters { transform: translateX(105%); }
+  .has-js .lib-filters.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform 200ms ease;
+  }
+  .has-js .lib-filters-actions {
+    position: sticky;
+    inset-block-end: -1rem;
+    padding-block: 0.75rem;
+    background: var(--bg);
+    border-block-start: 1px solid var(--border);
+  }
+  .has-js .lib-backdrop.is-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgb(0 0 0 / 0.4);
+  }
+  /* Without JS the sidebar stacks above the results. */
+  .library:not(.has-js) .lib-filters { order: -1; }
+}
+
+@media (max-width: 40rem) {
+  .lib-grid { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; }
+  .lib-card-body { padding: 0.5rem; }
+  .lib-sort { flex: 1 1 100%; }
+  .lib-sort select { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .has-js .lib-filters, .has-js .lib-filters.is-open, .lib-results { transition: none; }
+}

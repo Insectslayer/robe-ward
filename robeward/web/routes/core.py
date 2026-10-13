@@ -1,4 +1,4 @@
-"""Home page, language switching and the client-side message catalog."""
+"""About page, language switching and the client-side message catalog."""
 
 from __future__ import annotations
 
@@ -7,12 +7,9 @@ from importlib.metadata import PackageNotFoundError, version
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from robeward import i18n, sizes
+from robeward import i18n
 from robeward.i18n_js import JS_MESSAGES, JS_PLURALS
-from robeward.models import patterns as patterns_model
-from robeward.models import tags as tags_model
 from robeward.web.app import LOCALE_COOKIE
-from robeward.web.deps import DB
 from robeward.web.render import render
 
 router = APIRouter()
@@ -30,18 +27,6 @@ def app_version() -> str:
         return version("robeward")
     except PackageNotFoundError:
         return "dev"
-
-
-@router.get("/")
-def home(request: Request, conn: DB):
-    # Temporary simple list; the library milestone replaces it with the grid.
-    patterns = patterns_model.list_patterns(conn)
-    ids = [p["id"] for p in patterns]
-    return render(request, "home.html", {
-        "patterns": patterns,
-        "summaries": sizes.size_summaries(conn, ids),
-        "tags": tags_model.tags_for_patterns(conn, ids),
-    })
 
 
 @router.get("/about")
