@@ -20,7 +20,7 @@ from robeward.models import patterns as patterns_model
 from robeward.models import tags as tags_model
 from robeward.models.editor import save_pattern
 from robeward.web import flash, pattern_form
-from robeward.web.deps import DB, Cfg
+from robeward.web.deps import DB, Cfg, limit_body
 from robeward.web.render import is_htmx, render
 from robeward.web.routes.core import safe_next
 
@@ -31,8 +31,10 @@ MAX_FORM_FIELDS = 5000
 
 
 async def get_form(request: Request) -> FormData:
-    """Parsed (multipart or urlencoded) form; async so sync routes can use it."""
-    return await request.form(max_fields=MAX_FORM_FIELDS, max_files=5)
+    """Parsed (multipart or urlencoded) form; async so sync routes can use it. The body
+    (fields plus a cover image) is limited to the upload size limit."""
+    limit = request.app.state.config.max_upload_mb * 1024 * 1024
+    return await limit_body(request, limit).form(max_fields=MAX_FORM_FIELDS, max_files=5)
 
 
 FormDep = Annotated[FormData, Depends(get_form)]

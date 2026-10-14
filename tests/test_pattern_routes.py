@@ -69,6 +69,32 @@ def test_upload_too_large(client, config, tmp_path):
     assert r.status_code == 413
 
 
+def _chunked_multipart(field, filename, data):
+    boundary = "rwboundary"
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; "
+            f"filename=\"{filename}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+            ).encode() + data + f"\r\n--{boundary}--\r\n".encode()
+
+    def chunks():  # a generator body is sent chunked, without Content-Length
+        for i in range(0, len(body), 65536):
+            yield body[i:i + 65536]
+
+    return chunks(), {"content-type": f"multipart/form-data; boundary={boundary}"}
+
+
+def test_body_limit_enforced_while_streaming(client, config, tmp_path, monkeypatch):
+    from robeward.web.routes import files as files_routes
+
+    monkeypatch.setattr(files_routes, "MAX_FILES_PER_UPLOAD", 1)
+    config.max_upload_mb = 1
+    big = pdf_bytes(tmp_path) + b"\0" * (2 * 1024 * 1024)
+    content, headers = _chunked_multipart("file", "a.pdf", big)
+    assert client.post("/uploads", content=content, headers=headers).status_code == 413
+    content, headers = _chunked_multipart("cover_image", "c.png", big)
+    assert client.post("/patterns", content=content, headers=headers).status_code == 413
+    assert not any(config.staging_path.iterdir())
+
+
 def test_add_pattern_and_detail(client, conn, config, tmp_path):
     pid, up = create(client, tmp_path, conn)
     row = patterns.get_pattern(conn, pid)

@@ -17,7 +17,7 @@ from robeward.models import covers
 from robeward.models import files as files_model
 from robeward.models import patterns as patterns_model
 from robeward.web.app import STATIC_DIR
-from robeward.web.deps import DB, Cfg
+from robeward.web.deps import DB, Cfg, limit_body
 from robeward.web.pattern_form import staged_file_json
 
 log = logging.getLogger(__name__)
@@ -42,10 +42,8 @@ def content_disposition(kind: str, filename: str) -> str:
 async def get_upload_form(request: Request) -> FormData:
     config = request.app.state.config
     limit = config.max_upload_mb * 1024 * 1024
-    length = request.headers.get("content-length")
-    if length and length.isdigit() and int(length) > limit * MAX_FILES_PER_UPLOAD:
-        raise HTTPException(413)
-    return await request.form(max_files=MAX_FILES_PER_UPLOAD, max_fields=20)
+    limited = limit_body(request, limit * MAX_FILES_PER_UPLOAD)
+    return await limited.form(max_files=MAX_FILES_PER_UPLOAD, max_fields=20)
 
 
 @router.post("/uploads")

@@ -33,7 +33,7 @@ from robeward.models import files as files_model
 from robeward.models import patterns as patterns_model
 from robeward.models import tags as tags_model
 from robeward.models.editor import FileEntry
-from robeward.web.deps import DB, Cfg
+from robeward.web.deps import DB, Cfg, limit_body
 from robeward.web.pattern_form import staged_file_json
 from robeward.web.render import render
 
@@ -54,12 +54,7 @@ SKIP_REASONS = {
 
 async def get_json_body(request: Request) -> Any:
     """Parsed JSON request body (async so the routes can stay sync)."""
-    length = request.headers.get("content-length")
-    if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
-        raise HTTPException(413)
-    body = await request.body()
-    if len(body) > MAX_BODY_BYTES:
-        raise HTTPException(413)
+    body = await limit_body(request, MAX_BODY_BYTES).body()
     try:
         return json.loads(body)
     except ValueError:
