@@ -17,7 +17,7 @@
       {# Pattern Projector attribution is added here by the projector milestone (SPEC §8). #}
       {% block projector_attribution %}
         {% if projector and projector.built %}
-          <li><strong>Pattern Projector</strong>{% if projector.version %} {{ projector.version }}{% endif %} (Courtney Pattison {{ _("and contributors") }}) — {{ _("MIT License") }}.
+          <li><strong>Pattern Projector</strong>{% if projector.version %} {{ projector.version }}{% endif %} ({{ _("Courtney Pattison and contributors") }}) — {{ _("MIT License") }}.
             {{ _("A local build, served by Robe Ward under /projector/; its analytics and external embeds are removed.") }}
             {% if projector_license %}
               <details>
