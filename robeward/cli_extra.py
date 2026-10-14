@@ -49,6 +49,60 @@ def cmd_import(config, args: argparse.Namespace) -> int:
     return 1 if result.errors else 0
 
 
+def cmd_check(config, args: argparse.Namespace) -> int:
+    from robeward import integrity
+    from robeward.db import init_db
+
+    if not config.db_path.exists():
+        print(f"No database at {config.db_path}; nothing to check.")
+        return 0
+    conn = init_db(config.db_path)
+    try:
+        report = integrity.check(conn, config)
+        for p in report.problems:
+            print(p.message)
+        if not report.problems:
+            print("No problems found.")
+            return 0
+        print(f"{len(report.problems)} problem(s) found.")
+        if not args.fix:
+            print("Run `robeward check --fix` (with the server stopped) to repair them.")
+            return 1
+        for line in integrity.fix_problems(conn, config, report):
+            print(f"fixed: {line}")
+    finally:
+        conn.close()
+    return 0
+
+
+def cmd_thumbs(config, args: argparse.Namespace) -> int:
+    from robeward import i18n, thumbs
+    from robeward.db import init_db
+
+    count, size = thumbs.cache_stats(config)
+    print(f"Thumbnail cache: {count} images, {i18n.format_filesize(size)} "
+          f"({config.cache_path / 'thumbs'})")
+    if not args.rebuild:
+        return 0
+    conn = init_db(config.db_path)
+    try:
+        def progress(row):
+            if args.verbose:
+                print(f"file {row['id']}: {row['page_count']} page(s)")
+
+        rendered, failed = thumbs.rebuild(conn, config, progress)
+    finally:
+        conn.close()
+    count, size = thumbs.cache_stats(config)
+    print(f"Rendered {rendered} thumbnails; cache now {count} images, "
+          f"{i18n.format_filesize(size)}.")
+    if failed:
+        print(f"{failed} file(s) could not be rendered (see the log; `robeward check` "
+              "finds missing files).")
+        return 1
+    return 0
+
+
 def register(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("reindex", help="rebuild the full-text search index")
     p.set_defaults(func=cmd_reindex)
@@ -69,3 +123,18 @@ def register(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--tag", action="append", default=[], metavar="X",
                    help="tag (created if unknown); repeatable")
     p.set_defaults(func=cmd_import)
+
+    p = sub.add_parser(
+        "check", help="check the library folder against the database",
+        description="Report database rows whose files are missing, files in the library "
+                    "folder without a database row, size-chart rows for sizes a pattern no "
+                    "longer has, and uploaded covers missing on disk. Stop the server "
+                    "before using --fix.")
+    p.add_argument("--fix", action="store_true",
+                   help="remove orphaned files and rows (only inside the data directory)")
+    p.set_defaults(func=cmd_check)
+
+    p = sub.add_parser("thumbs", help="show the thumbnail cache size or rebuild it")
+    p.add_argument("--rebuild", action="store_true",
+                   help="clear the cache and render all page thumbnails and covers again")
+    p.set_defaults(func=cmd_thumbs)
