@@ -116,6 +116,14 @@ def test_loose_file_arguments_and_errors(run, conn, tmp_path):
     assert set(all_patterns(conn)) == {"Sailor Pants"}
 
 
+def test_loose_files_with_the_same_name(run, conn, tmp_path):
+    a = make_pdf(tmp_path / "a" / "Top.pdf")
+    b = make_pdf(tmp_path / "b" / "Top.pdf", pages=2)
+    code, out = run(a, b)
+    assert code == 0 and "Imported 2 patterns" in out
+    assert len(patterns.list_patterns(conn)) == 2
+
+
 def test_failure_in_one_pattern_does_not_stop_others(run, conn, config, tmp_path, monkeypatch):
     from robeward import bulk_import
 

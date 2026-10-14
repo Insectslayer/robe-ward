@@ -276,7 +276,9 @@ def group_files(files: Iterable[SourceFile],
             sha256=src.sha256, page_width_mm=src.page_width_mm,
             page_height_mm=src.page_height_mm)
         if len(parts) == 1:
-            key = (src.root, None, proposed.path)
+            # Keyed by `ref`: loose files may share a name (e.g. `robeward import
+            # a/Top.pdf b/Top.pdf`) and must still become separate patterns.
+            key = (src.root, None, src.ref)
             groups[key] = ProposedPattern(name_from_filename(filename), None, src.root,
                                           [proposed])
         else:

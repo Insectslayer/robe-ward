@@ -141,3 +141,10 @@ def test_earlier_batches_count_as_batch_duplicates():
     assert by_name["again"].excluded
     assert by_name["again"].files[0].batch_duplicate_of == "Ella/a.pdf"
     assert not by_name["new"].excluded
+
+
+def test_loose_files_with_the_same_name_are_kept_apart():
+    p = group_files([src("Top.pdf", sha="a", ref="/x/Top.pdf"),
+                     src("Top.pdf", sha="b", ref="/y/Top.pdf")])
+    assert [(pat.name, [f.ref for f in pat.files]) for pat in p.patterns] == [
+        ("Top", ["/x/Top.pdf"]), ("Top", ["/y/Top.pdf"])]
