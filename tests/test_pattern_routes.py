@@ -168,6 +168,22 @@ def test_edit_and_conflict(client, conn, tmp_path):
     assert patterns.get_pattern(conn, pid)["name"] == "Ella v2"
 
 
+def test_save_with_chart_column_deleted_meanwhile(client, conn, tmp_path):
+    from robeward.models import vocab_admin
+
+    pid, _ = create(client, tmp_path, conn)
+    stamp = patterns.get_pattern(conn, pid)["updated_at"]
+    custom = vocab_admin.create_entry(conn, "measurement_type", "Wrist")
+    eu = eu_ids(conn)
+    vocab_admin.delete_entry(conn, "measurement_type", custom)  # e.g. on another device
+    r = client.post(f"/patterns/{pid}", data={
+        "name": "Ella", "updated_at": stamp, "size": [str(eu["36"])],
+        f"chart-{eu['36']}-{mtype(conn, 'bust')}": "84", f"chart-{eu['36']}-{custom}": "16"},
+        follow_redirects=False)
+    assert r.status_code == 303
+    assert sizes.get_chart(conn, pid) == {(eu["36"], mtype(conn, "bust")): 84.0}
+
+
 def test_remove_file_on_edit(client, conn, config, tmp_path):
     pid, _ = create(client, tmp_path, conn)
     row = files.list_files(conn, pid)[0]

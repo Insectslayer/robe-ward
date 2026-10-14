@@ -76,9 +76,12 @@ def save_pattern(conn: sqlite3.Connection, config: Config, changes: PatternChang
         if changes.size_ids is not None:
             sizes.set_pattern_sizes(conn, pattern_id, changes.size_ids)
         if changes.chart is not None:
+            # Like unknown sizes, measurement types deleted or merged away while the form
+            # was open are dropped rather than failing the save.
             selected = set(sizes.pattern_size_ids(conn, pattern_id))
+            mtypes = {r[0] for r in conn.execute("SELECT id FROM measurement_types")}
             sizes.set_chart(conn, pattern_id, {k: v for k, v in changes.chart.items()
-                                               if k[0] in selected})
+                                               if k[0] in selected and k[1] in mtypes})
 
         if changes.cover_source == "upload":
             if changes.cover_upload_id:
