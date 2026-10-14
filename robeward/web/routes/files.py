@@ -105,7 +105,10 @@ def page_thumbnail(file_id: int, page: int, conn: DB, config: Cfg,
         raise HTTPException(404)
     try:
         path = thumbs.ensure_thumbnail(config, file_id, row["stored_path"], page, w)
-    except (IndexError, FileNotFoundError):
+    except (IndexError, FileNotFoundError, storage.StorageError):
+        raise HTTPException(404) from None
+    except pdf.RenderError:
+        log.warning("Could not render page %s of file %s", page, file_id, exc_info=True)
         raise HTTPException(404) from None
     # A file id's content never changes, so thumbnails can be cached for long.
     return FileResponse(path, media_type="image/webp",

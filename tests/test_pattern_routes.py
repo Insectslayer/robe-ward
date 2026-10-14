@@ -255,6 +255,16 @@ def test_cover_upload_invalid_and_placeholder(client, conn, tmp_path):
     assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
 
 
+def test_damaged_stored_pdf_degrades_gracefully(client, conn, config, tmp_path):
+    pid, _ = create(client, tmp_path, conn)
+    row = files.list_files(conn, pid)[0]
+    storage.library_file(config, row["stored_path"]).write_bytes(b"%PDF-1.4 damaged")
+    assert client.get(f"/files/{row['id']}/pages/1.webp").status_code == 404
+    r = client.get(f"/patterns/{pid}/cover.webp")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
+    assert client.get(f"/patterns/{pid}").status_code == 200
+
+
 def test_suggest(client, conn, tmp_path):
     create(client, tmp_path, conn)
     assert client.get("/suggest/designer?q=nam").json() == [{"name": "Named"}]

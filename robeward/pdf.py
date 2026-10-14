@@ -38,6 +38,10 @@ class InvalidPdf(Exception):
     pass
 
 
+class RenderError(Exception):
+    """A page of a stored PDF can't be rendered (e.g. the file was damaged on disk)."""
+
+
 @dataclass(frozen=True)
 class PdfInfo:
     page_count: int
@@ -79,9 +83,13 @@ def inspect(path: Path) -> PdfInfo:
 def render_page(path: Path, page_index: int, width: int,
                 max_pixels: int = MAX_RENDER_PIXELS):
     """Render a 0-based page to a PIL image `width` px wide (fewer if the bitmap would
-    exceed `max_pixels`). Raises IndexError for a page out of range."""
+    exceed `max_pixels`). Raises IndexError for a page out of range, RenderError if the
+    file or page can't be rendered."""
     with _LOCK:
-        doc = pdfium.PdfDocument(path)
+        try:
+            doc = pdfium.PdfDocument(path)
+        except pdfium.PdfiumError as exc:
+            raise RenderError(str(exc)) from exc
         try:
             if not 0 <= page_index < len(doc):
                 raise IndexError(page_index)
@@ -95,6 +103,8 @@ def render_page(path: Path, page_index: int, width: int,
                 if (w_pt * scale) * (h_pt * scale) > max_pixels:
                     scale = (max_pixels / (w_pt * h_pt)) ** 0.5
                 image = page.render(scale=scale).to_pil()
+            except pdfium.PdfiumError as exc:
+                raise RenderError(str(exc)) from exc
             finally:
                 page.close()
         finally:

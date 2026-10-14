@@ -10,7 +10,7 @@ from typing import IO
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from robeward import storage, thumbs
+from robeward import pdf, storage, thumbs
 from robeward.config import Config
 from robeward.models.common import FileTxn
 
@@ -49,7 +49,7 @@ def cover_image_path(conn: sqlite3.Connection, config: Config, pattern) -> Path 
     try:
         return thumbs.ensure_thumbnail(config, row["id"], row["stored_path"], 1,
                                        thumbs.COVER_WIDTH)
-    except (OSError, IndexError):
+    except (OSError, IndexError, storage.StorageError, pdf.RenderError):
         return None
 
 

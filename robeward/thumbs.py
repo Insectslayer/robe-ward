@@ -30,7 +30,7 @@ def ensure_thumbnail(config: Config, file_id: int, stored_path: str, page: int,
                      width: int) -> Path:
     """Path of the cached WebP for 1-based `page` at `width` (clamped), rendering it if
     needed. Raises IndexError for a page out of range, FileNotFoundError if the PDF is
-    missing."""
+    missing, pdf.RenderError if it can't be rendered."""
     width = clamp_width(width)
     dest = storage.thumb_path(config, file_id, page, width)
     if dest.is_file():
