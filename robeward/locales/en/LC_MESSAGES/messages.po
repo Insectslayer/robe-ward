@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Robe Ward VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-14 03:36+0200\n"
+"POT-Creation-Date: 2026-10-14 03:55+0200\n"
 "PO-Revision-Date: 2026-10-13 23:59+0200\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -63,136 +63,141 @@ msgid "Keep it to add it anyway, or remove it to skip."
 msgstr ""
 
 #: robeward/i18n_js.py:24
-msgid "Please wait until all uploads have finished."
+#, python-format
+msgid "%(name)s (in the trash)"
 msgstr ""
 
 #: robeward/i18n_js.py:25
+msgid "Please wait until all uploads have finished."
+msgstr ""
+
+#: robeward/i18n_js.py:26
 #, python-format
 msgid "%(measurement)s for size %(size)s, in cm"
 msgstr ""
 
-#: robeward/i18n_js.py:27 robeward/web/pattern_form.py:268
-#: robeward/web/routes/imports.py:201 robeward/web/routes/imports.py:219
-#: robeward/web/routes/patterns.py:105
+#: robeward/i18n_js.py:28 robeward/web/pattern_form.py:269
+#: robeward/web/routes/imports.py:196 robeward/web/routes/imports.py:214
+#: robeward/web/routes/patterns.py:107
 msgid "An uploaded file has expired. Please upload it again."
 msgstr ""
 
-#: robeward/i18n_js.py:28
+#: robeward/i18n_js.py:29
 msgid "Reading files…"
 msgstr ""
 
-#: robeward/i18n_js.py:29
+#: robeward/i18n_js.py:30
 #, python-format
 msgid "Uploading file %(done)s of %(total)s…"
 msgstr ""
 
-#: robeward/i18n_js.py:30
+#: robeward/i18n_js.py:31
 msgid "All files of this pattern are duplicates, so it is excluded. Include it to import it anyway."
 msgstr ""
 
-#: robeward/i18n_js.py:32
+#: robeward/i18n_js.py:33
 msgid "Importing…"
 msgstr ""
 
-#: robeward/i18n_js.py:33
+#: robeward/i18n_js.py:34
 msgid "Imported:"
 msgstr ""
 
-#: robeward/i18n_js.py:34
+#: robeward/i18n_js.py:35
 msgid "Already in your library:"
 msgstr ""
 
-#: robeward/i18n_js.py:35
+#: robeward/i18n_js.py:36
 #, python-format
 msgid "Same file as %(path)s in this import."
 msgstr ""
 
-#: robeward/i18n_js.py:37
+#: robeward/i18n_js.py:38
 msgid "The PDF could not be displayed. Use “Open PDF” to view it in the browser."
 msgstr ""
 
-#: robeward/i18n_js.py:38
+#: robeward/i18n_js.py:39
 #, fuzzy
 msgid "This page could not be displayed."
 msgstr ""
 
-#: robeward/i18n_js.py:39 robeward/web/templates/files/preview.html:63
+#: robeward/i18n_js.py:40 robeward/web/templates/files/preview.html:63
 #, python-format
 msgid "Page %(num)s"
 msgstr ""
 
-#: robeward/i18n_js.py:41
+#: robeward/i18n_js.py:42
 msgid "Path copied."
 msgstr ""
 
-#: robeward/i18n_js.py:42
+#: robeward/i18n_js.py:43
 msgid "Couldn't copy automatically. The path is selected: copy it with Ctrl+C (⌘C on a Mac)."
 msgstr ""
 
-#: robeward/i18n_js.py:47
+#: robeward/i18n_js.py:48
 #, python-format
 msgid "%(count)s file"
 msgid_plural "%(count)s files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:48
+#: robeward/i18n_js.py:49
 #, python-format
 msgid "%(count)s file will be deleted when you save."
 msgid_plural "%(count)s files will be deleted when you save."
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:51
+#: robeward/i18n_js.py:52
 #, fuzzy, python-format
 msgid "%(count)s file uploaded."
 msgid_plural "%(count)s files uploaded."
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:52
+#: robeward/i18n_js.py:53
 #, fuzzy, python-format
 msgid "%(count)s file was skipped."
 msgid_plural "%(count)s files were skipped."
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:53
+#: robeward/i18n_js.py:54
 #, python-format
 msgid "%(included)s of %(count)s file included"
 msgid_plural "%(included)s of %(count)s files included"
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:54
+#: robeward/i18n_js.py:55
 #, python-format
 msgid "%(count)s file is a duplicate and excluded."
 msgid_plural "%(count)s files are duplicates and excluded."
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:56
+#: robeward/i18n_js.py:57
 #, fuzzy, python-format
 msgid "%(count)s row selected"
 msgid_plural "%(count)s rows selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:57
+#: robeward/i18n_js.py:58
 #, fuzzy, python-format
 msgid "Import %(count)s pattern"
 msgid_plural "Import %(count)s patterns"
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:58
+#: robeward/i18n_js.py:59
 #, fuzzy, python-format
 msgid "%(count)s pattern imported."
 msgid_plural "%(count)s patterns imported."
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/i18n_js.py:59
+#: robeward/i18n_js.py:60
 #, python-format
 msgid "%(count)s pattern could not be imported."
 msgid_plural "%(count)s patterns could not be imported."
@@ -228,8 +233,8 @@ msgstr ""
 msgid "Fabric needed"
 msgstr ""
 
-#: robeward/models/vocab_admin.py:166 robeward/web/pattern_form.py:201
-#: robeward/web/routes/imports.py:167
+#: robeward/models/vocab_admin.py:166 robeward/web/pattern_form.py:202
+#: robeward/web/routes/imports.py:162
 msgid "Enter a name."
 msgstr ""
 
@@ -271,7 +276,7 @@ msgstr ""
 msgid "US Letter"
 msgstr ""
 
-#: robeward/pdf.py:139
+#: robeward/pdf.py:149
 #, python-format
 msgid "%(width)s × %(height)s mm"
 msgstr ""
@@ -595,70 +600,70 @@ msgstr ""
 msgid "Trash emptied."
 msgstr ""
 
-#: robeward/web/pattern_form.py:172
+#: robeward/web/pattern_form.py:173
 #, python-format
 msgid "Enter a number, e.g. %(example)s."
 msgstr ""
 
-#: robeward/web/pattern_form.py:179
+#: robeward/web/pattern_form.py:180
 msgid "This value is out of range."
 msgstr ""
 
-#: robeward/web/pattern_form.py:189
+#: robeward/web/pattern_form.py:190
 #, python-format
 msgid "Choose a value between %(min)s and %(max)s."
 msgstr ""
 
-#: robeward/web/pattern_form.py:204
+#: robeward/web/pattern_form.py:205
 #, python-format
 msgid "This is too long (at most %(max)s characters)."
 msgstr ""
 
-#: robeward/web/pattern_form.py:216
+#: robeward/web/pattern_form.py:217
 msgid "Enter a three-letter currency code, e.g. EUR."
 msgstr ""
 
-#: robeward/web/pattern_form.py:225
+#: robeward/web/pattern_form.py:226
 msgid "Enter a valid date."
 msgstr ""
 
-#: robeward/web/pattern_form.py:229
+#: robeward/web/pattern_form.py:230
 msgid "Enter a web address starting with http:// or https://."
 msgstr ""
 
-#: robeward/web/pattern_form.py:234 robeward/web/routes/imports.py:187
+#: robeward/web/pattern_form.py:235 robeward/web/routes/imports.py:182
 msgid "A tag name is too long."
 msgstr ""
 
-#: robeward/web/pattern_form.py:255
+#: robeward/web/pattern_form.py:256
 msgid "Some size chart values aren't valid measurements in cm."
 msgstr ""
 
-#: robeward/web/pattern_form.py:262
+#: robeward/web/pattern_form.py:263
 msgid "A file label is too long."
 msgstr ""
 
-#: robeward/web/pattern_form.py:274
+#: robeward/web/pattern_form.py:275
 msgid "Choose an image to upload."
 msgstr ""
 
-#: robeward/web/pattern_form.py:309
+#: robeward/web/pattern_form.py:310
 #, python-format
 msgid "%(num)s page"
 msgid_plural "%(num)s pages"
 msgstr[0] ""
 msgstr[1] ""
 
-#: robeward/web/routes/files.py:64
+#: robeward/web/routes/files.py:62
 #, python-format
 msgid "The file is larger than %(max)s MB."
 msgstr ""
 
-#: robeward/web/routes/files.py:68
+#: robeward/web/routes/files.py:66
 msgid "This is not a PDF file, or it can't be opened."
 msgstr ""
 
-#: robeward/web/routes/files.py:72
+#: robeward/web/routes/files.py:70
 msgid "No file was uploaded."
 msgstr ""
 
@@ -670,33 +675,33 @@ msgstr ""
 msgid "Hidden or system file"
 msgstr ""
 
-#: robeward/web/routes/imports.py:164
+#: robeward/web/routes/imports.py:159
 msgid "This row is invalid."
 msgstr ""
 
-#: robeward/web/routes/imports.py:169
+#: robeward/web/routes/imports.py:164
 #, python-format
 msgid "The name is too long (at most %(max)s characters)."
 msgstr ""
 
-#: robeward/web/routes/imports.py:173
+#: robeward/web/routes/imports.py:168
 #, python-format
 msgid "The designer is too long (at most %(max)s characters)."
 msgstr ""
 
-#: robeward/web/routes/imports.py:207
+#: robeward/web/routes/imports.py:202
 msgid "Include at least one file."
 msgstr ""
 
-#: robeward/web/routes/imports.py:222
+#: robeward/web/routes/imports.py:217
 msgid "This pattern could not be imported."
 msgstr ""
 
-#: robeward/web/routes/patterns.py:77
+#: robeward/web/routes/patterns.py:79
 msgid "The image could not be read. Use a JPEG, PNG or WebP file."
 msgstr ""
 
-#: robeward/web/routes/patterns.py:79
+#: robeward/web/routes/patterns.py:81
 msgid "The image is too large."
 msgstr ""
 

@@ -59,13 +59,18 @@ def staged_pdf_info(config: Config, token: str) -> dict:
 
 def find_duplicates(conn: sqlite3.Connection, sha256: str,
                     exclude_pattern_id: int | None = None) -> list[dict]:
-    """Library files with the same hash (including ones in trashed patterns)."""
+    """Library files with the same hash (including ones in trashed patterns, marked
+    `in_trash`), one per pattern."""
     rows = conn.execute(
         "SELECT f.id AS file_id, f.original_filename, p.id AS pattern_id, p.name AS pattern_name,"
         " p.deleted_at IS NOT NULL AS in_trash FROM pattern_files f "
         "JOIN patterns p ON p.id = f.pattern_id WHERE f.sha256 = ? ORDER BY f.id",
         (sha256,)).fetchall()
-    return [dict(r) for r in rows if r["pattern_id"] != exclude_pattern_id]
+    out: dict[int, dict] = {}
+    for r in rows:
+        if r["pattern_id"] != exclude_pattern_id:
+            out.setdefault(r["pattern_id"], dict(r))
+    return list(out.values())
 
 
 # --- queries -----------------------------------------------------------------------------

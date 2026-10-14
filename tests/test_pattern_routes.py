@@ -321,6 +321,19 @@ def test_malformed_numbers_in_form_are_rejected_not_500(client, conn, tmp_path):
     assert r.status_code == 200 and r.json()["results"][0]["field"] == "files"
 
 
+def test_duplicates_one_per_pattern_and_marked_in_trash(client, conn, tmp_path):
+    data = pdf_bytes(tmp_path, "same.pdf")
+    keys = [upload(client, tmp_path, "same.pdf", data=data)["key"] for _ in range(2)]
+    r = client.post("/patterns", data={"name": "Twice", "file_key": keys},
+                    follow_redirects=False)
+    pid = int(r.headers["location"].rsplit("/", 1)[1])
+    assert upload(client, tmp_path, "same.pdf", data=data)["duplicates"] == [
+        {"pattern_id": pid, "pattern_name": "Twice", "in_trash": False}]
+    client.post(f"/patterns/{pid}/delete")
+    assert upload(client, tmp_path, "same.pdf", data=data)["duplicates"] == [
+        {"pattern_id": pid, "pattern_name": "Twice", "in_trash": True}]
+
+
 def test_suggest(client, conn, tmp_path):
     create(client, tmp_path, conn)
     assert client.get("/suggest/designer?q=nam").json() == [{"name": "Named"}]

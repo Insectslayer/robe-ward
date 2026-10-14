@@ -137,7 +137,7 @@
                     <span class="import-dup small" x-show="f.duplicates.length > 0">
                       <span x-text="libraryDuplicateText()"></span>
                       <template x-for="d in f.duplicates" :key="d.pattern_id">
-                        <a :href="duplicateHref(d)" target="_blank" x-text="d.pattern_name"></a>
+                        <a :href="duplicateHref(d)" target="_blank" x-text="duplicateName(d)"></a>
                       </template>
                     </span>
                     <span class="import-dup small" x-show="f.batch_duplicate_of" x-text="batchDuplicateText(f)"></span>

@@ -391,7 +391,11 @@
       return RW.t("Already in your library:");
     },
     duplicateHref(d) {
-      return "/patterns/" + d.pattern_id;
+      // A pattern in the trash has no detail page; link to its entry on the trash page.
+      return d.in_trash ? "/trash#pattern-" + d.pattern_id : "/patterns/" + d.pattern_id;
+    },
+    duplicateName(d) {
+      return d.in_trash ? RW.t("%(name)s (in the trash)", { name: d.pattern_name }) : d.pattern_name;
     },
     batchDuplicateText(f) {
       return f.batch_duplicate_of ?

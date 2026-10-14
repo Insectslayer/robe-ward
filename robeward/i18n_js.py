@@ -21,6 +21,7 @@ JS_MESSAGES: list[str] = [
     N_("Remove “%(name)s” from this pattern? The stored file is deleted when you save."),
     N_("This file is already in your library:"),
     N_("Keep it to add it anyway, or remove it to skip."),
+    N_("%(name)s (in the trash)"),
     N_("Please wait until all uploads have finished."),
     N_("%(measurement)s for size %(size)s, in cm"),
     # Bulk import (static/js/import.js)

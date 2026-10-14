@@ -127,7 +127,7 @@
             <div class="duplicate-warning" x-show="hasDuplicates(f)">
               <span x-text="duplicateText()"></span>
               <template x-for="d in f.duplicates" :key="d.pattern_id">
-                <a :href="duplicateHref(d)" target="_blank" x-text="d.pattern_name"></a>
+                <a :href="duplicateHref(d)" target="_blank" x-text="duplicateName(d)"></a>
               </template>
               <span class="muted" x-text="duplicateHint()"></span>
             </div>
