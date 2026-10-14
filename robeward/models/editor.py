@@ -27,7 +27,7 @@ class FileEntry:
     @property
     def file_id(self) -> int | None:
         kind, _, value = self.key.partition(":")
-        return int(value) if kind == "file" and value.isdigit() else None
+        return int(value) if kind == "file" and value.isdecimal() and len(value) < 19 else None
 
     @property
     def upload_id(self) -> str | None:

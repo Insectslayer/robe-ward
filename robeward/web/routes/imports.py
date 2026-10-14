@@ -179,7 +179,7 @@ def _parse_row(config: Config, raw: Any) -> ImportRow:
         refs: list[int | str] = []
         for value in values[:MAX_TAGS_PER_KIND] if isinstance(values, list) else []:
             prefix, _sep, rest = _str(value).partition(":")
-            if prefix == "id" and rest.isdigit():
+            if prefix == "id" and rest.isdecimal() and len(rest) < 19:
                 refs.append(int(rest))
             elif prefix == "new" and " ".join(rest.split()):
                 tag_name = " ".join(rest.split())

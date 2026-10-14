@@ -265,6 +265,20 @@ def test_damaged_stored_pdf_degrades_gracefully(client, conn, config, tmp_path):
     assert client.get(f"/patterns/{pid}").status_code == 200
 
 
+def test_malformed_numbers_in_form_are_rejected_not_500(client, conn, tmp_path):
+    huge = "9" * 30
+    r = client.post("/patterns", data={"name": "x", "difficulty": "\u00b2"})
+    assert r.status_code == 422 and 'id="err-difficulty"' in r.text
+    r = client.post("/patterns", data={
+        "name": "x", "size": [huge, "\u00b2"], "remove_file": huge,
+        "tags_garment_type": [f"id:{huge}", "id:\u00b2"], "file_key": [f"file:{huge}"],
+        f"chart-{huge}-{huge}": "80"}, follow_redirects=False)
+    assert r.status_code == 303
+    r = client.post("/import", json={"rows": [{"name": "x", "tags": {"general": [f"id:{huge}"]},
+                                               "files": []}]})
+    assert r.status_code == 200 and r.json()["results"][0]["field"] == "files"
+
+
 def test_suggest(client, conn, tmp_path):
     create(client, tmp_path, conn)
     assert client.get("/suggest/designer?q=nam").json() == [{"name": "Named"}]

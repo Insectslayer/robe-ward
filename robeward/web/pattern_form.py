@@ -34,6 +34,7 @@ MAX_LEN = {"name": 200, "designer": 200, "fabrics": 2000, "fabric_requirement": 
            "notions": 2000, "source_url": 2000, "license": 200, "notes": 100_000}
 _CHART_KEY = re.compile(r"chart-(\d+)-(\d+)")
 MAX_CHART_CM = 500
+MAX_ID = 2**63 - 1  # SQLite INTEGER
 
 
 @dataclass
@@ -61,7 +62,7 @@ def input_number(value) -> str:
 def _ints(values) -> list[int]:
     out = []
     for v in values:
-        if isinstance(v, str) and v.isdigit() and int(v) not in out:
+        if isinstance(v, str) and v.isdecimal() and int(v) <= MAX_ID and int(v) not in out:
             out.append(int(v))
     return out
 
@@ -150,7 +151,7 @@ def state_from_form(conn: sqlite3.Connection, form: FormData) -> FormState:
 
 def _tag_entry(conn: sqlite3.Connection, kind: str, raw: str) -> dict | None:
     prefix, _sep, rest = raw.partition(":")
-    if prefix == "id" and rest.isdigit():
+    if prefix == "id" and rest.isdecimal() and int(rest) <= MAX_ID:
         tag = tags_model.get_tag(conn, int(rest))
         if tag and tag["kind"] == kind:
             return {"value": raw, "name": tag["display_name"]}
@@ -184,7 +185,7 @@ def _decimal(errors: dict, name: str, raw: str, *, minimum: Decimal | None = Non
 def _choice_int(errors: dict, name: str, raw: str, lo: int, hi: int) -> int | None:
     if not raw:
         return None
-    if raw.isdigit() and lo <= int(raw) <= hi:
+    if raw.isdecimal() and lo <= int(raw) <= hi:
         return int(raw)
     errors[name] = _("Choose a value between %(min)s and %(max)s.") % {"min": lo, "max": hi}
     return None
@@ -239,7 +240,7 @@ def validate(conn: sqlite3.Connection, config: Config, state: FormState,
     bad_cells = []
     for key, raw in state.chart.items():
         size_id, mtype_id = (int(x) for x in key.split("-"))
-        if size_id not in selected:
+        if size_id not in selected or mtype_id > MAX_ID:
             continue
         try:
             value = i18n.parse_decimal_input(raw)
