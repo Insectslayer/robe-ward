@@ -73,6 +73,28 @@ def placeholders(values) -> str:
     return ",".join("?" * len(values))
 
 
+_ID_TABLES = ("patterns", "pattern_files")
+
+
+def allocate_id(conn: sqlite3.Connection, table: str) -> int:
+    """A new row id for `table` that was never used before (call inside a transaction).
+
+    SQLite reuses the highest rowid after that row is deleted, but ids of patterns and
+    files must stay unique over time: they name library directories, thumbnail cache
+    entries and URLs that browsers cache (`/files/<id>/pages/…` is immutable). The
+    highest id handed out is kept in app_meta."""
+    if table not in _ID_TABLES:
+        raise ValueError(table)
+    key = f"last_id:{table}"
+    row = conn.execute("SELECT value FROM app_meta WHERE key = ?", (key,)).fetchone()
+    last = int(row[0]) if row and str(row[0]).isdecimal() else 0
+    current = conn.execute(f"SELECT coalesce(max(id), 0) FROM {table}").fetchone()[0]
+    new = max(last, current) + 1
+    conn.execute("INSERT INTO app_meta (key, value) VALUES (?, ?) "
+                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, str(new)))
+    return new
+
+
 class FileTxn:
     """Filesystem side of a write transaction.
 

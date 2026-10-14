@@ -9,7 +9,14 @@ from typing import IO
 
 from robeward import importer, pdf, storage
 from robeward.config import Config
-from robeward.models.common import FileTxn, NotFound, ValidationError, clean_text, now
+from robeward.models.common import (
+    FileTxn,
+    NotFound,
+    ValidationError,
+    allocate_id,
+    clean_text,
+    now,
+)
 
 ROLES = ("instructions", "print", "copyshop", "projector", "other")
 MAX_LABEL_LEN = 120
@@ -110,15 +117,15 @@ def add_file_from_staging(conn: sqlite3.Connection, ft: FileTxn, pattern_id: int
         sort_order = conn.execute("SELECT coalesce(max(sort_order), -1) + 1 FROM pattern_files "
                                   "WHERE pattern_id = ?", (pattern_id,)).fetchone()[0]
     original = meta["original_filename"] or "pattern.pdf"
-    cur = conn.execute(
-        "INSERT INTO pattern_files (pattern_id, role, label, original_filename, stored_path, "
+    file_id = allocate_id(conn, "pattern_files")
+    conn.execute(
+        "INSERT INTO pattern_files (id, pattern_id, role, label, original_filename, stored_path, "
         "sha256, size_bytes, page_count, page_width_mm, page_height_mm, sort_order, added_at) "
-        "VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)",
-        (pattern_id, _check_role(role or meta.get("suggested_role") or "other"),
+        "VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)",
+        (file_id, pattern_id, _check_role(role or meta.get("suggested_role") or "other"),
          _clean_label(label), original, meta["sha256"], meta["size_bytes"],
          meta["page_count"], meta.get("page_width_mm"), meta.get("page_height_mm"),
          sort_order, now()))
-    file_id = cur.lastrowid
     rel = storage.relative_stored_path(pattern_id, file_id, original)
     conn.execute("UPDATE pattern_files SET stored_path = ? WHERE id = ?", (rel, file_id))
     dest = storage.library_file(config, rel)

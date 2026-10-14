@@ -15,6 +15,7 @@ from robeward.config import Config
 from robeward.models.common import (
     ConflictError,
     NotFound,
+    allocate_id,
     match_key,
     next_timestamp,
     now,
@@ -87,12 +88,12 @@ def create_pattern(conn: sqlite3.Connection, data: PatternFields) -> int:
     """Insert a pattern row (call inside a transaction; doesn't index it)."""
     values = data.db_values()
     ts = now()
-    values.update(created_at=ts, updated_at=ts)
+    values.update(id=allocate_id(conn, "patterns"), created_at=ts, updated_at=ts)
     cols = list(values)
-    cur = conn.execute(
+    conn.execute(
         f"INSERT INTO patterns ({', '.join(cols)}) VALUES ({', '.join(':' + c for c in cols)})",
         values)
-    return cur.lastrowid
+    return values["id"]
 
 
 def touch(conn: sqlite3.Connection, pattern_id: int,

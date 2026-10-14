@@ -223,6 +223,28 @@ def test_trash_restore_purge(conn, config, tmp_path):
     assert conn.execute("SELECT count(*) FROM pattern_files").fetchone()[0] == 0
 
 
+def test_ids_are_never_reused(conn, config, tmp_path):
+    """Pattern and file ids name directories and immutable-cached URLs, so ids of
+    purged patterns and removed files must not come back (SQLite would reuse them)."""
+    def add(name):
+        meta = _stage(config, tmp_path, name)
+        return save_pattern(conn, config, PatternChanges(
+            fields=_fields(), files=[FileEntry(f"upload:{meta['upload_id']}")]))
+
+    pid = add("a.pdf")
+    fid = files.list_files(conn, pid)[0]["id"]
+    patterns.trash_pattern(conn, pid)
+    patterns.purge_pattern(conn, config, pid)
+    pid2 = add("b.pdf")
+    fid2 = files.list_files(conn, pid2)[0]["id"]
+    assert pid2 > pid and fid2 > fid
+    meta = _stage(config, tmp_path, "c.pdf")
+    save_pattern(conn, config, PatternChanges(
+        fields=_fields(), files=[FileEntry(f"upload:{meta['upload_id']}")],
+        remove_file_ids=[fid2]), pattern_id=pid2)
+    assert [r["id"] for r in files.list_files(conn, pid2)] == [fid2 + 1]
+
+
 # --- search index ------------------------------------------------------------------------------
 
 def _fts(conn, query):
