@@ -99,3 +99,12 @@ def test_catalog_complete():
     from robeward.i18n_check import check_catalogs
 
     assert check_catalogs() == []
+
+
+def test_allowed_host_with_port(tmp_path):
+    from robeward.config import Config
+    from robeward.web.app import _local_hostnames
+
+    cfg = Config(data_dir=str(tmp_path), allowed_hosts=["NAS.local:8765", "[::1]:80"])
+    names = _local_hostnames(cfg)
+    assert "nas.local" in names and "::1" in names

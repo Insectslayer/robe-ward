@@ -55,7 +55,7 @@ def _local_hostnames(config: Config) -> set[str]:
         names |= {hn, f"{hn}.local", hn.split(".")[0], f"{hn.split('.')[0]}.local"}
     except OSError:
         pass
-    names |= {h.lower() for h in config.allowed_hosts}
+    names |= {_split_host(h) for h in config.allowed_hosts}  # "nas.local:8765" works too
     if config.host not in ("0.0.0.0", "::", ""):
         names.add(config.host.lower())
     return names
