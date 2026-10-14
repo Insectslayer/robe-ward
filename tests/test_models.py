@@ -2,7 +2,7 @@ import pytest
 
 from robeward import i18n, search, sizes, storage
 from robeward.db import transaction
-from robeward.models import ConflictError, ValidationError, files, patterns, tags
+from robeward.models import ConflictError, NotFound, ValidationError, files, patterns, tags
 from robeward.models.editor import FileEntry, PatternChanges, save_pattern
 from tests.pdfs import A4, make_pdf
 
@@ -217,10 +217,31 @@ def test_trash_restore_purge(conn, config, tmp_path):
     patterns.restore_pattern(conn, pid)
     assert patterns.get_pattern(conn, pid) is not None
     assert storage.pattern_dir(config, pid).is_dir()
+    with pytest.raises(NotFound):  # only patterns in the trash can be purged
+        patterns.purge_pattern(conn, config, pid)
+    assert patterns.get_pattern(conn, pid) is not None
+    patterns.trash_pattern(conn, pid)
     patterns.purge_pattern(conn, config, pid)
     assert patterns.get_pattern(conn, pid, include_deleted=True) is None
     assert not storage.pattern_dir(config, pid).exists()
     assert conn.execute("SELECT count(*) FROM pattern_files").fetchone()[0] == 0
+
+
+def test_purge_trash_keeps_patterns_restored_meanwhile(conn, config, monkeypatch):
+    a = save_pattern(conn, config, PatternChanges(fields=_fields("A")))
+    b = save_pattern(conn, config, PatternChanges(fields=_fields("B")))
+    patterns.trash_pattern(conn, a)
+    patterns.trash_pattern(conn, b)
+    real = patterns.purge_pattern
+
+    def restore_b_first(conn, config, pid):  # B is restored on another device meanwhile
+        patterns.restore_pattern(conn, b)
+        return real(conn, config, pid)
+
+    monkeypatch.setattr(patterns, "purge_pattern", restore_b_first)
+    assert patterns.purge_trash(conn, config) == 1
+    assert patterns.get_pattern(conn, a, include_deleted=True) is None
+    assert patterns.get_pattern(conn, b)["name"] == "B"
 
 
 def test_ids_are_never_reused(conn, config, tmp_path):

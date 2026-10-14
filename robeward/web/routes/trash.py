@@ -50,7 +50,10 @@ def purge(pattern_id: int, request: Request, conn: DB, config: Cfg):
     row = patterns_model.get_pattern(conn, pattern_id, include_deleted=True)
     if row is None or row["deleted_at"] is None:  # only patterns in the trash
         raise HTTPException(404)
-    patterns_model.purge_pattern(conn, config, pattern_id)
+    try:
+        patterns_model.purge_pattern(conn, config, pattern_id)
+    except NotFound:
+        raise HTTPException(404) from None
     return _redirect(request, "/trash", "purged")
 
 

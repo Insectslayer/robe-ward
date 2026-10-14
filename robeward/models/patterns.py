@@ -177,9 +177,14 @@ def restore_pattern(conn: sqlite3.Connection, pattern_id: int) -> None:
 
 
 def purge_pattern(conn: sqlite3.Connection, config: Config, pattern_id: int) -> None:
-    """Delete permanently: DB rows, library/<id>/ and the files' thumbnail cache."""
+    """Delete permanently: DB rows, library/<id>/ and the files' thumbnail cache.
+
+    Only patterns in the trash can be purged (NotFound otherwise); this is checked in
+    the transaction, so a pattern restored meanwhile (e.g. on another device while the
+    trash is being emptied) is kept."""
     with write_transaction(conn, config) as ft:
-        require_pattern(conn, pattern_id, include_deleted=True)
+        if require_pattern(conn, pattern_id, include_deleted=True)["deleted_at"] is None:
+            raise NotFound(pattern_id)
         file_ids = [r[0] for r in conn.execute(
             "SELECT id FROM pattern_files WHERE pattern_id = ?", (pattern_id,))]
         conn.execute("UPDATE patterns SET cover_file_id = NULL WHERE id = ?", (pattern_id,))
@@ -201,7 +206,11 @@ def purge_trash(conn: sqlite3.Connection, config: Config,
             timespec="seconds")
         sql += " AND deleted_at < ?"
         args.append(cutoff)
-    ids = [r[0] for r in conn.execute(sql, args)]
-    for pid in ids:
-        purge_pattern(conn, config, pid)
-    return len(ids)
+    purged = 0
+    for pid in [r[0] for r in conn.execute(sql, args)]:
+        try:
+            purge_pattern(conn, config, pid)
+        except NotFound:  # restored (or purged) meanwhile
+            continue
+        purged += 1
+    return purged
