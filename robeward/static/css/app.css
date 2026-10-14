@@ -161,6 +161,7 @@ fieldset {
   border-radius: var(--radius);
   padding: 1rem;
   margin: 0 0 1rem;
+  min-width: 0; /* fieldsets default to min-content: wide tables would overflow the page */
   background: var(--surface);
 }
 legend { font-weight: 700; padding-inline: 0.25rem; }
