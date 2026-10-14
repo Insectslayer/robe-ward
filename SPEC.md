@@ -106,9 +106,16 @@ open_browser = true      # open the UI on `serve`
 trash_retention_days = 0 # 0 = never auto-purge
 language = "auto"        # "auto" = negotiate from Accept-Language; or a locale code, e.g. "en"
 currency = "EUR"         # default currency for new patterns
-projector_port = 0       # 0 = serve Pattern Projector under /projector/; reserved, see §8
 projector_dir = ""       # Pattern Projector build; empty = robeward/static/projector
+max_upload_mb = 500      # largest accepted PDF upload
+allowed_hosts = []       # extra Host header names accepted (besides localhost, IPs, hostname)
+pseudo_locale = false    # offer the en_XA pseudo-locale (translation/layout testing)
 ```
+
+The config file location comes from `platformdirs` (`~/.config/robeward/config.toml` on Linux,
+`%LOCALAPPDATA%\robeward\config.toml` on Windows) and can be overridden with `--config` or the
+`ROBEWARD_CONFIG` environment variable; `ROBEWARD_DATA_DIR` overrides `data_dir`. Unknown keys are
+an error.
 
 ## 5. Data model
 
@@ -289,9 +296,17 @@ first file by `sort_order`. Render page 1.
     matches *every* entered measurement within tolerance. The matching size label is shown on the
     card ("fits 40"). Patterns without a chart for those measurement types don't match; a counter shows
     "N patterns have no size chart" with a link to list them.
+    The filter applies only while its **"Only patterns with a size that fits"** checkbox is ticked
+    (`fit=1`); values entered without it are kept in the form but don't filter. The "list them" link
+    shows the patterns without a chart for the entered measurement types (`nochart=1`).
   - Difficulty range, made / not made, favorites only.
-  - The measurement values entered are remembered per browser (localStorage) for convenience.
-- **Sort:** recently added (default), name, designer, recently updated, rating, fabric needed.
+  - The measurement values entered (and the tolerance) are remembered per browser (localStorage)
+    and filled in when the URL brings none.
+  - The garment type, audience and tag facets list only entries in use by active patterns (plus
+    any that are selected), each with its usage count; hidden vocabulary entries are not offered.
+- **Sort:** recently added (default), name, designer, recently updated, rating, fabric needed
+  (`fabric_length_max_m`, least first; patterns without it last). Search results follow the chosen
+  sort too; there is no relevance ranking.
 - Quick toggle of favorite directly on the card (htmx `POST`, swaps the badge).
 - Empty state with an "Add pattern" call to action.
 - Pagination: infinite scroll via `hx-trigger="revealed"`, 48 cards per page.
@@ -420,7 +435,7 @@ HTML pages (full page or htmx partial depending on the `HX-Request` header):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/` | Library grid (query params: `q`, filters, `sort`, `page`). |
+| GET | `/` | Library grid (query params: `q`, `gt`, `aud`, `tag`, `sys`, `size`, `fit`, `m_<measurement type id>`, `tol`, `nochart`, `dmin`, `dmax`, `made`, `fav`, `sort`, `page`). |
 | GET | `/patterns/new` | Add form. |
 | POST | `/patterns` | Create. |
 | GET | `/patterns/{id}` | Detail. |
@@ -440,7 +455,8 @@ HTML pages (full page or htmx partial depending on the `HX-Request` header):
 | GET | `/files/{id}/raw` | Stream the PDF (supports HTTP Range for pdf.js). `?download=1` for attachment. |
 | GET | `/files/{id}/pages/{n}.webp` | Page thumbnail (`?w=` width, clamped). |
 | GET | `/patterns/{id}/cover.webp` | Cover image. |
-| GET | `/projector/...` | Static local Pattern Projector build (§8). |
+| GET | `/projector`, `/projector/...` | Static local Pattern Projector build (§8); locale-less URLs redirect to a locale. |
+| GET | `/static/...` | CSS, JS, images and vendored libraries. |
 | GET | `/suggest/{vocab}` | Autocomplete for designer, tag kinds, size systems, measurement types. |
 | POST | `/size-systems` | Create a custom size system inline from the pattern form (JSON). |
 | GET | `/about` | Version, offline statement, third-party licenses. |
@@ -450,11 +466,12 @@ HTML pages (full page or htmx partial depending on the `HX-Request` header):
 | POST | `/settings/lists/{vocab}/{id}/merge` | Merge into another entry. |
 | POST | `/settings/lists/{vocab}/{id}/delete` | Delete entry. |
 | GET | `/settings`, `/settings/lists` | Redirect to the first list. |
-| GET | `/settings/lists/size_system/{id}` | Sizes of a size system. |
+| GET | `/settings/lists/{vocab}/{id}` | Sizes of a size system; for other vocabularies redirects to the entry in its list. |
 | POST | `/settings/lists/size_system/{id}/sizes` | Add sizes (comma-separated labels). |
 | POST | `/settings/lists/size_system/{id}/sizes/{size_id}` | Rename or reorder a size. |
 | POST | `/settings/lists/size_system/{id}/sizes/{size_id}/delete` | Delete a size. |
 | GET | `/i18n/{locale}.json` | Client-side message catalog for Alpine components (§9). |
+| POST | `/lang` | Language switcher: stores the chosen locale in the `rw_lang` cookie, redirects to `next`. |
 
 Mutating requests are POST-only. Because there is no authentication, the server checks the
 `Origin`/`Host` headers on POST to block cross-site requests from other websites the user visits
@@ -473,13 +490,11 @@ Ward bundles a local build so projection works with no internet access.
 - **Not built:** if `static/projector/` is missing, "Project" shows a dialog explaining how to run
   `scripts/build_projector.py` instead of opening the projector; the Download/Copy path actions
   still work.
-- **Serving:** mounted at `/projector/` (the build sets the upstream base path accordingly). If the
-  upstream build can't be served under a sub-path, the app serves it on a second local port instead
-  (`projector_port` in the config); either way it stays a stable, same-machine origin.
-  *Implementation note:* upstream (Next.js 13, next-intl) builds as a static export with
+- **Serving:** mounted at `/projector/` on the Robe Ward origin (the build sets the upstream base
+  path accordingly), so it stays a stable, same-machine origin.
+  Upstream (Next.js 13, next-intl) builds as a static export with
   `basePath: "/projector"` after small build-time patches (the next-intl middleware is replaced by
-  `generateStaticParams`, the service worker and web manifest are dropped), so the second port
-  isn't needed and `projector_port` is unused. Robe Ward redirects locale-less projector URLs
+  `generateStaticParams`, the service worker and web manifest are dropped). Robe Ward redirects locale-less projector URLs
   (`/projector/`, `/projector/calibrate`) to the upstream locale closest to the request's, and
   "Project" opens `/projector/<locale>/calibrate`. `/projector/` responses have their own CSP:
   Next.js emits inline scripts, which are allowed by their per-page SHA-256 hashes (computed when
@@ -586,7 +601,14 @@ require only a new catalog (and, optionally, translated vocabulary names), with 
   is a complete backup, or using `sqlite3 .backup` for the DB while running (WAL mode).
 - **Integrity check:** `robeward check` reports DB rows whose files are missing, files in `library/`
   with no DB row, and chart rows for sizes the pattern no longer has, with an option to fix them.
-- **Thumbnails:** rendered lazily, cached; `robeward thumbs --rebuild` regenerates them.
+  It also reports uploaded covers missing on disk and thumbnail cache directories of deleted files.
+  `--fix` deletes the rows of missing files and stale chart rows, removes orphaned files and
+  directories (only inside the data directory; symlinks are removed, never followed) and switches
+  patterns with a missing uploaded cover back to the automatic cover. It is non-interactive, prints
+  every action, and should be run while the server is stopped. Exit status 1 = problems found.
+- **Thumbnails:** rendered lazily, cached; `robeward thumbs` prints the cache size and
+  `robeward thumbs --rebuild` clears the cache and renders the thumbnails the UI uses (every page at
+  160 and 320 px for the preview strip, page 1 at 640 px for automatic covers).
 - **Search index:** `robeward reindex` rebuilds the FTS table.
 - **Logging:** to stdout and a rotating file in `<data_dir>/logs/`. Log messages are in English
   (not localized).
@@ -601,31 +623,54 @@ robe-ward/
   babel.cfg
   README.md
   SPEC.md
+  CLAUDE.md              # working notes for contributors/agents
   robeward/
-    __main__.py          # CLI: serve, import, check, thumbs, reindex
-    config.py
+    __main__.py          # CLI: serve, i18n; registers the commands in cli_extra.py
+    cli_extra.py         # CLI: import, check, thumbs, reindex
+    config.py            # config.toml loading, derived paths
     db.py                # connection, migrations, custom collation
     migrations/0001_init.sql ...
     seeds.py             # built-in vocabularies and size systems (by slug)
-    vocab.py             # translatable names of built-ins (gettext msgids)
-    models.py            # dataclasses + queries
+    vocab.py             # translatable names of built-ins and file roles (gettext msgids)
+    models/              # domain layer
+      common.py          #   timestamps, errors, name matching, file-aware write transaction
+      patterns.py        #   create/update/read, favorite, trash/restore/purge
+      editor.py          #   saving a pattern with tags, files, sizes, chart and cover at once
+      files.py           #   staged uploads, adding/removing files, roles, order
+      covers.py          #   automatic and uploaded covers
+      tags.py            #   tags of the three kinds
+      vocab_admin.py     #   Settings → Lists operations (rename, hide, merge, delete, reorder)
+    library.py           # library query: filters, sorting, paging
     search.py            # FTS sync, query building, multi-locale vocab matching
-    sizes.py             # size ranges, measurement-fit query
+    sizes.py             # size systems, ranges, size chart, measurement-fit query
     storage.py           # library paths, staging, atomic copy, hashing
-    pdf.py               # inspect, render thumbnails, paper-size naming
-    importer.py          # grouping + role heuristics (shared by UI and CLI)
-    i18n.py              # locale negotiation, Babel filters, JS catalog export
+    pdf.py               # inspect, render pages, paper-size naming
+    thumbs.py            # thumbnail cache (render on demand, rebuild)
+    importer.py          # role heuristics + bulk-import grouping (shared by UI and CLI)
+    bulk_import.py       # committing reviewed import rows; CLI import flow
+    integrity.py         # `robeward check`
+    maintenance.py       # startup housekeeping (staging cleanup, trash retention)
+    projector.py         # locating the Pattern Projector build, locales, CSP hashes
+    i18n.py              # locale negotiation, Babel filters, pseudo-locale, JS catalog export
     i18n_js.py           # message ids used by Alpine components
-    locales/en/LC_MESSAGES/messages.po
+    i18n_check.py        # catalog completeness check
+    locales/messages.pot, locales/en/LC_MESSAGES/messages.po
     web/
       app.py             # FastAPI app, middleware (Host/Origin check, CSP, locale)
-      routes/            # library, patterns, files, imports, trash, settings
-      templates/         # base.html, partials/...
+      deps.py            # FastAPI dependencies (DB connection, config)
+      render.py          # Jinja environment, render() helper
+      template_helpers.py# Jinja globals and filters
+      flash.py           # one-shot flash messages (cookie)
+      pattern_form.py    # add/edit form parsing and validation
+      routes/            # core, library, patterns, files, preview, suggest, trash,
+                         # settings, imports, projector
+      templates/         # base.html, library.html, patterns/, files/, settings/, partials/ ...
     static/
-      css/app.css
-      js/                # Alpine components, t() helper
-      vendor/            # htmx, alpine (CSP build), pdf.js
-      projector/         # built Pattern Projector
+      css/               # app.css + per-page stylesheets
+      js/                # Alpine components, RW.t() helper
+      img/
+      vendor/            # htmx, alpine (CSP build), pdfjs
+      projector/         # built Pattern Projector (not in the repository)
   scripts/build_projector.py
   tests/
 ```
@@ -658,7 +703,8 @@ robe-ward/
 6. **Vocabulary management** and **trash**.
 7. **Bulk import:** UI review table and CLI.
 8. **Pattern Projector:** build script, local hosting, "Project" dialog, offline audit.
-9. **Polish:** tablet layout, `check`/`reindex` commands, README.
+9. **Polish:** tablet layout, `check`/`thumbs`/`reindex` commands, no-egress and i18n tests,
+   README.
 
 ## 15. Decisions & future work
 

@@ -28,7 +28,6 @@ class Config:
     trash_retention_days: int = 0
     language: str = "auto"
     currency: str = "EUR"
-    projector_port: int = 0
     # Directory of the Pattern Projector build (empty = robeward/static/projector,
     # where scripts/build_projector.py puts it).
     projector_dir: str = ""
