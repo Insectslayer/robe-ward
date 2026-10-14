@@ -67,7 +67,8 @@ def collect_sources(paths: list[Path]) -> tuple[list[importer.SourceFile], list[
     errors: list[tuple[str, str]] = []
     for i, arg in enumerate(paths):
         if arg.is_file():
-            sources.append(importer.SourceFile(path=arg.name, ref=str(arg.resolve())))
+            sources.append(importer.SourceFile(path=storage.printable_name(arg.name),
+                                               ref=str(arg.resolve())))
         elif arg.is_dir():
             root = arg.resolve()
             for dirpath, dirnames, filenames in os.walk(root):
@@ -76,7 +77,7 @@ def collect_sources(paths: list[Path]) -> tuple[list[importer.SourceFile], list[
                     full = Path(dirpath) / name
                     if not full.is_file():
                         continue
-                    rel = full.relative_to(root).as_posix()
+                    rel = storage.printable_name(full.relative_to(root).as_posix())
                     sources.append(importer.SourceFile(path=rel, ref=str(full), root=f"{i}"))
         else:
             errors.append((str(arg), "no such file or directory"))
@@ -175,7 +176,8 @@ def print_summary(result: CliResult, out: TextIO, dry_run: bool = False) -> None
     if result.errors:
         print(f"Errors: {len(result.errors)}", file=out)
         for what, message in result.errors:
-            print(f"  {what}: {message}", file=out)
+            print(f"  {storage.printable_name(what)}: {storage.printable_name(message)}",
+                  file=out)
 
 
 def resolve_cli_tags(values: dict[str, list[str]]) -> dict[str, list]:

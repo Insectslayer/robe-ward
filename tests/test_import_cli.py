@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import shutil
 
 import pytest
@@ -148,3 +149,20 @@ def test_overlong_tag_rejected(run, tmp_path):
     a = make_pdf(tmp_path / "x.pdf")
     code, _out = run(a, "--tag", "x" * 100)
     assert code == 2
+
+
+@pytest.mark.skipif(os.name != "posix", reason="non-UTF-8 filenames need a POSIX filesystem")
+def test_non_utf8_filenames(run, conn, tmp_path):
+    root = os.fsencode(tmp_path / "in")
+    os.makedirs(root + b"/Ordner_\xe4")
+    os.rename(make_pdf(tmp_path / "a.pdf"), root + b"/Kleid_f\xfcr.pdf")
+    os.rename(make_pdf(tmp_path / "b.pdf", pages=2), root + b"/Ordner_\xe4/a.pdf")
+    with open(root + b"/kaputt_\xe9.pdf", "wb") as f:
+        f.write(b"%PDF-1.4 garbage")
+    code, out = run(tmp_path / "in")
+    assert "Imported 2 patterns" in out and "Errors: 1" in out
+    names = set(all_patterns(conn))
+    assert names == {"Kleid f\ufffdr", "Ordner_\ufffd"}
+    for p in patterns.list_patterns(conn):
+        for f in files.list_files(conn, p["id"]):
+            f["original_filename"].encode("utf-8")

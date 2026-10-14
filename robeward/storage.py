@@ -71,6 +71,20 @@ def sanitize_filename(name: str, max_len: int = MAX_NAME_LEN, default: str = "fi
     return stem + suffix
 
 
+def printable_name(name: str) -> str:
+    """A filename as valid Unicode text. Names read from the filesystem that aren't valid
+    UTF-8 come with surrogate escapes, which can't be stored in SQLite or JSON; they're
+    decoded with replacement characters instead."""
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        try:
+            return name.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+        except UnicodeEncodeError:
+            return name.encode("utf-8", "replace").decode("utf-8")
+    return name
+
+
 def stored_pdf_name(file_id: int, original_filename: str) -> str:
     """`<file_id>-<sanitized original stem>.pdf`, at most MAX_NAME_LEN characters."""
     stem = original_filename
@@ -235,7 +249,7 @@ def stage_stream(config: Config, src: IO[bytes], filename: str,
     except BaseException:
         shutil.rmtree(d, ignore_errors=True)
         raise
-    write_meta(config, token, {"kind": kind, "original_filename": filename,
+    write_meta(config, token, {"kind": kind, "original_filename": printable_name(filename),
                                "size_bytes": size, "sha256": digest, "created_at": _now()})
     return token, dest, size, digest
 
