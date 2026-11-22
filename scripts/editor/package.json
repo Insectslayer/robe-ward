@@ -1,0 +1,12 @@
+{
+  "name": "robeward-editor-bundle",
+  "private": true,
+  "description": "Build-time only: bundles the Milkdown editor into robeward/static/vendor/editor.min.js (see scripts/build_editor.py).",
+  "license": "MIT",
+  "dependencies": {
+    "@milkdown/kit": "7.23.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -4,12 +4,40 @@
           {{ md_editor("notes", pattern.notes) }}
   The form field `name` always carries Markdown. Pages using it must load the editor assets:
           {% from "macros/editor.html" import editor_assets %}{% block scripts %}{{ editor_assets() }}{% endblock %}
-  Placeholder implementation (plain textarea) until the rich editor is bundled.
+  Logic: static/js/editor.js (Alpine component "mdEditor") on top of static/vendor/editor.min.js
+  (Milkdown, built by scripts/build_editor.py). Without JavaScript only the textarea is shown.
 #}
 {% macro md_editor(name, value="", id=None, rows=8) %}
-<div class="editor">
-  <textarea name="{{ name }}" id="{{ id or name }}" rows="{{ rows }}">{{ value or "" }}</textarea>
+<div class="editor md-editor" x-data="mdEditor">
+  <div class="editor-bar" x-cloak x-show="richAvailable">
+    <div class="editor-tools" role="toolbar" aria-label="Formátování textu" x-ref="toolbar" x-show="isRich">
+      <button type="button" class="editor-btn" data-cmd="bold" title="Tučně (Ctrl+B)" aria-label="Tučně" :aria-pressed="bold" @click="command"><b>B</b></button>
+      <button type="button" class="editor-btn" data-cmd="italic" title="Kurzíva (Ctrl+I)" aria-label="Kurzíva" :aria-pressed="italic" @click="command"><i>I</i></button>
+      <button type="button" class="editor-btn" data-cmd="strike" title="Přeškrtnutí" aria-label="Přeškrtnutí" :aria-pressed="strike" @click="command"><s>S</s></button>
+      <button type="button" class="editor-btn" data-cmd="heading" title="Nadpis" aria-label="Nadpis" :aria-pressed="heading" @click="command">H</button>
+      <span class="editor-sep" aria-hidden="true"></span>
+      <button type="button" class="editor-btn" data-cmd="bullet" title="Odrážkový seznam" aria-label="Odrážkový seznam" :aria-pressed="bullet" @click="command">•&#8239;≡</button>
+      <button type="button" class="editor-btn" data-cmd="ordered" title="Číslovaný seznam" aria-label="Číslovaný seznam" :aria-pressed="ordered" @click="command">1.</button>
+      <button type="button" class="editor-btn" data-cmd="task" title="Seznam úkolů" aria-label="Seznam úkolů" :aria-pressed="task" @click="command">☑</button>
+      <span class="editor-sep" aria-hidden="true"></span>
+      <button type="button" class="editor-btn" data-cmd="quote" title="Citace" aria-label="Citace" :aria-pressed="quote" @click="command">„“</button>
+      <button type="button" class="editor-btn" data-cmd="link" title="Odkaz (zrušíte ho dalším klepnutím)" aria-label="Odkaz" :aria-pressed="link" @click="command">Odkaz</button>
+      <button type="button" class="editor-btn mono" data-cmd="code" title="Kód v řádku" aria-label="Kód v řádku" :aria-pressed="code" @click="command">&lt;/&gt;</button>
+      <button type="button" class="editor-btn mono" data-cmd="codeBlock" title="Blok kódu" aria-label="Blok kódu" :aria-pressed="codeBlock" @click="command">{&#8239;}</button>
+      <button type="button" class="editor-btn" data-cmd="hr" title="Vodorovná čára" aria-label="Vodorovná čára" @click="command">―</button>
+    </div>
+    <div class="tabs" role="group" aria-label="Režim editoru">
+      <button type="button" class="editor-btn" title="Upravovat formátovaný text" :aria-pressed="isRich" @click="showRich">Náhled</button>
+      <button type="button" class="editor-btn" title="Upravovat zdrojový Markdown" :aria-pressed="isMarkdown" @click="showMarkdown">Markdown</button>
+    </div>
+  </div>
+  <div class="editor-rich" x-ref="surface" x-cloak x-show="isRich"></div>
+  <textarea name="{{ name }}" id="{{ id or name }}" rows="{{ rows }}" x-ref="source" x-show="isMarkdown">{{ value or "" }}</textarea>
 </div>
 {% endmacro %}
 
-{% macro editor_assets() %}{% endmacro %}
+{% macro editor_assets() %}
+<link rel="stylesheet" href="/static/css/editor.css?v={{ version }}">
+<script src="/static/vendor/editor.min.js?v={{ version }}"></script>
+<script src="/static/js/editor.js?v={{ version }}"></script>
+{% endmacro %}
