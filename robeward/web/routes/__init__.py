@@ -9,6 +9,7 @@ from robeward.web.routes import (
     settings,
     suggest,
     trash,
+    uploads,
 )
 
 ROUTERS = [
@@ -18,6 +19,7 @@ ROUTERS = [
     files.router,
     trash.router,
     imports.router,
+    uploads.router,
     settings.router,
     suggest.router,
 ]

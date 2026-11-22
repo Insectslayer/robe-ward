@@ -212,11 +212,11 @@ class _Unpacker:
             return
         rel = (*prefix, *(storage.sanitize_filename(p) for p in raw_parts))
         if any(filetypes.is_hidden_name(p) for p in raw_parts):
-            self._skip(rel, None, SKIP_HIDDEN)
+            self._skip(prefix, "/".join(raw_parts), SKIP_HIDDEN)
         elif entry.kind == "link":
-            self._skip(rel, None, SKIP_LINK)
+            self._skip(prefix, "/".join(raw_parts), SKIP_LINK)
         elif entry.kind == "unsupported":
-            self._skip(rel, None, SKIP_COMPRESSION)
+            self._skip(prefix, "/".join(raw_parts), SKIP_COMPRESSION)
         else:
             assert entry.open is not None
             self._extract(entry.open, rel, depth)
