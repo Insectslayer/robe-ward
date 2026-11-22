@@ -58,7 +58,7 @@ to project the patterns directly.
 | Form uploads | `python-multipart` | Required by FastAPI for forms. Request size limits are enforced by our own middleware while the body streams in. |
 | Templates | Jinja2 | Server-rendered HTML, Czech text. |
 | Interactivity | htmx + Alpine.js (CSP build) | Vendored into `static/vendor/`, never loaded from a CDN. |
-| Rich-text editor | Milkdown core (headless, on ProseMirror + remark) | Notes and fabric notes, in the style of GitLab's comment editor (§6.6). No theme of its own: the editor, our toolbar and the mode switch are styled in `app.css`. Markdown-native (CommonMark + GFM). Bundled by `scripts/build_editor.py` (esbuild) into `static/vendor/editor.min.js`, which is committed, so Node is only needed to update the editor. |
+| Rich-text editor | Milkdown core (headless, on ProseMirror + remark) | Notes and fabric notes, in the style of GitLab's comment editor (§6.6). No theme of its own: the editor, our toolbar and the mode switch are styled in `static/css/editor.css`. Markdown-native (CommonMark + GFM). Bundled by `scripts/build_editor.py` (esbuild) into `static/vendor/editor.min.js`, which is committed, so Node is only needed to update the editor. |
 | Markdown rendering | `markdown-it-py` + `mdit-py-plugins` | Notes, fabric notes and `.md` previews. Raw HTML disabled; GFM extensions (tables, strikethrough, task lists) to match the editor; images pointing outside the app are dropped. |
 | Styling | Plain CSS | No build step. System font stack only. |
 | Database | SQLite via stdlib `sqlite3` | FTS5 for search. WAL mode. Foreign keys enforced (§5). |
