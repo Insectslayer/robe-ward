@@ -173,6 +173,18 @@ def sniff(path: str | Path, original_name: str) -> FileType | None:
     return None
 
 
+def archive_type(path: str | Path) -> FileType | None:
+    """``ZIP`` or ``TAR`` if ``path`` is an archive (by content), else ``None``."""
+    path = Path(path)
+    with open(path, "rb") as fh:
+        head = fh.read(_HEAD_BYTES)
+    if head.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+        return FileType.ZIP
+    if _looks_like_tar(path, head):
+        return FileType.TAR
+    return None
+
+
 def _check_pdf(path: Path) -> None:
     from robeward import pdf  # pdf imports RejectedFile from this module
 

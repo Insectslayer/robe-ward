@@ -105,33 +105,38 @@ def cp1250_text(text: str = CZECH_TEXT) -> bytes:
 # --- archives -----------------------------------------------------------------------------------
 
 
-class _Cp852ZipInfo(zipfile.ZipInfo):
-    """A ZipInfo whose name is written in CP852 without the UTF-8 flag (old Czech Windows)."""
+def _legacy_zipinfo(encoding: str) -> type[zipfile.ZipInfo]:
+    """A ZipInfo class writing names in ``encoding`` without the UTF-8 flag."""
 
-    def _encodeFilenameFlags(self):  # noqa: N802 (zipfile's name)
-        return self.filename.encode("cp852"), self.flag_bits & ~0x800
+    class LegacyZipInfo(zipfile.ZipInfo):
+        def _encodeFilenameFlags(self):  # noqa: N802 (zipfile's name)
+            return self.filename.encode(encoding), self.flag_bits & ~0x800
+
+    return LegacyZipInfo
 
 
-def zip_bytes(entries: dict[str, bytes], *, cp852: bool = False,
+def zip_bytes(entries: dict[str, bytes], *, name_encoding: str | None = None,
               compression: int = zipfile.ZIP_DEFLATED, symlinks: dict[str, str] | None = None,
               encrypted_flag: bool = False) -> bytes:
     """A ZIP with ``entries`` (name → content; names ending in "/" are directories).
 
-    ``cp852`` writes non-UTF-8 names; ``symlinks`` adds symlink entries (name → target);
+    ``name_encoding`` (e.g. "cp852" as old Czech Windows did) writes names without the UTF-8
+    flag; ``symlinks`` adds symlink entries (name → target);
     ``encrypted_flag`` marks the entries as encrypted (content isn't really encrypted).
     """
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression) as zf:
         for name, data in entries.items():
-            info = (_Cp852ZipInfo if cp852 else zipfile.ZipInfo)(name, time.localtime()[:6])
+            cls = _legacy_zipinfo(name_encoding) if name_encoding else zipfile.ZipInfo
+            info = cls(name, time.localtime()[:6])
             info.compress_type = compression
             if name.endswith("/"):
                 info.external_attr = (stat.S_IFDIR | 0o755) << 16 | 0x10
             else:
                 info.external_attr = (stat.S_IFREG | 0o644) << 16
-            if encrypted_flag:
-                info.flag_bits |= 0x1
             zf.writestr(info, data)
+            if encrypted_flag:  # zipfile resets the flags while writing; mark the central dir
+                zf.filelist[-1].flag_bits |= 0x1
         for name, target in (symlinks or {}).items():
             info = zipfile.ZipInfo(name, time.localtime()[:6])
             info.external_attr = (stat.S_IFLNK | 0o777) << 16
