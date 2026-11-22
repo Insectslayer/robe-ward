@@ -109,3 +109,65 @@ def clean_staging(staging_dir: Path, max_age_s: int = 24 * 3600) -> int:
         except FileNotFoundError:
             continue
     return removed
+
+
+class FileJournal:
+    """File writes that follow a database transaction (SPEC §6.4 step 5, §6.6).
+
+    Files are written (atomically) while the transaction is open; if it fails, ``rollback``
+    removes the new files and restores the ones that were overwritten. Deletions are deferred
+    until ``commit`` so a failed save never loses data. Use it through
+    ``robeward.models.files.file_transaction``.
+    """
+
+    def __init__(self) -> None:
+        self._written: list[tuple[Path, Path | None]] = []  # (dest, backup of old content)
+        self._deferred: list[Path] = []
+
+    def _backup(self, dest: Path) -> Path | None:
+        if not dest.exists():
+            return None
+        backup = dest.with_name(f".bak-{os.getpid()}-{len(self._written)}-{dest.name}")
+        os.replace(dest, backup)
+        return backup
+
+    def put_file(self, src: Path, dest: Path) -> None:
+        """Copy ``src`` to ``dest`` atomically; an existing ``dest`` is kept until commit."""
+        self._put(dest, lambda tmp: atomic_copy(src, tmp))
+
+    def put_bytes(self, data: bytes, dest: Path) -> None:
+        """Write ``data`` to ``dest`` atomically; an existing ``dest`` is kept until commit."""
+        self._put(dest, lambda tmp: atomic_write_bytes(data, tmp))
+
+    def _put(self, dest: Path, write) -> None:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        staged = dest.with_name(f".new-{os.getpid()}-{len(self._written)}-{dest.name}")
+        write(staged)  # the slow, fsynced part happens before the old content is moved away
+        backup = self._backup(dest)
+        self._written.append((dest, backup))
+        os.replace(staged, dest)
+
+    def delete_after_commit(self, path: Path) -> None:
+        """Remove a file or directory (tree) once the transaction has committed."""
+        self._deferred.append(path)
+
+    def rollback(self) -> None:
+        for dest, backup in reversed(self._written):
+            try:
+                if backup is not None:
+                    os.replace(backup, dest)
+                else:
+                    dest.unlink(missing_ok=True)
+            except OSError:
+                continue
+        self._written.clear()
+        self._deferred.clear()
+
+    def commit(self) -> None:
+        for _dest, backup in self._written:
+            if backup is not None:
+                backup.unlink(missing_ok=True)
+        for path in self._deferred:
+            remove_tree(path)
+        self._written.clear()
+        self._deferred.clear()

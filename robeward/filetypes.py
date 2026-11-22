@@ -53,6 +53,13 @@ ACCEPTED_TYPES_BY_KIND: dict[str, frozenset[FileType]] = {
 }
 #: File kinds the user can pick for a file (the cover has its own field).
 FILE_KINDS = ("instructions", "pattern", "other")
+#: Czech names of the file kinds.
+KIND_LABELS = {
+    "cover": "Náhled",
+    "instructions": "Návod",
+    "pattern": "Střih",
+    "other": "Ostatní",
+}
 
 #: Extension of the stored file per type (archives are never stored).
 EXTENSIONS: dict[FileType, str] = {

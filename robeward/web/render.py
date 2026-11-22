@@ -8,18 +8,13 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from robeward import __version__, markdown
+from robeward import __version__, filetypes, markdown
 from robeward.web import flash
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 NBSP = " "
 
-FILE_KIND_LABELS = {
-    "cover": "Náhled",
-    "instructions": "Návod",
-    "pattern": "Střih",
-    "other": "Ostatní",
-}
+FILE_KIND_LABELS = filetypes.KIND_LABELS
 TAG_KIND_LABELS = {
     "garment_type": "Typ oděvu",
     "audience": "Pro koho",
