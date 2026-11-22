@@ -24,7 +24,8 @@ diagram in draw.io too: edit the file in place (never regenerate it) and check i
   Timestamps are ISO-8601 UTC text (`datetime.now(UTC).isoformat(timespec="seconds")`).
 - **Units:** SI only; the unit is part of the column/field name (`_cm`, `_m`, `_mm`).
 - **Routes:** one module per area in `robeward/web/routes/`, each exposing `router`; register
-  it in `routes/__init__.py`. Routes are sync `def`, get the DB via `Depends(get_db)`.
+  it in `routes/__init__.py`. Routes are sync `def`, get the DB and config via the `DbConn` / `AppConfig`
+  annotations from `robeward.web.deps`.
   Render with `robeward.web.render.render(request, template, ctx)`. Return a partial
   (`templates/partials/…`) when `is_htmx(request)`, otherwise the full page.
   Mutations are POST only (forms post back; use 303 redirects after success; on htmx

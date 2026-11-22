@@ -1,0 +1,12 @@
+{#
+  Favorite toggle, shared by library cards and the detail page.
+  Context: pid (pattern id), is_favorite (bool).
+  htmx swaps the button itself; without JS the form posts and redirects back.
+#}
+<form method="post" action="/patterns/{{ pid }}/favorite" class="inline fav"
+      hx-post="/patterns/{{ pid }}/favorite" hx-target="this" hx-swap="outerHTML">
+  <button type="submit" class="small" aria-pressed="{{ 'true' if is_favorite else 'false' }}"
+          title="{{ 'Odebrat z oblíbených' if is_favorite else 'Přidat do oblíbených' }}">
+    {{ '★' if is_favorite else '☆' }}<span class="hidden">{{ 'Oblíbený' if is_favorite else 'Není oblíbený' }}</span>
+  </button>
+</form>
