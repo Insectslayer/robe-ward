@@ -330,8 +330,8 @@ compared in Czech alphabetical order.
 
 ### 5.5 Search index
 
-`patterns_fts` (FTS5): an external-content table over
-`name, fabric_notes, hardware, notes, tag_names, size_labels`:
+`patterns_fts` (FTS5): a contentless table (`content=''`, `contentless_delete=1`, rowid = pattern id)
+over `name, fabric_notes, hardware, notes, tag_names, size_labels`:
 
 - `tag_names` holds the names of all the pattern's tags (garment types, audiences, fabrics, general);
 - `size_labels` holds the pattern's sizes grouped by system, each system name once followed by its

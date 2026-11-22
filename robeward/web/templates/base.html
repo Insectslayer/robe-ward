@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Robe Ward{% endblock %} · Robe Ward</title>
+  <link rel="icon" href="/static/img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">Robe Ward</a>
+    <nav class="topnav" aria-label="Hlavní navigace">
+      {% set section = section | default('') %}
+      <a href="/" {% if section == 'library' %}aria-current="page"{% endif %}>Knihovna</a>
+      <a href="/patterns/new" {% if section == 'new' %}aria-current="page"{% endif %}>Přidat střih</a>
+      <a href="/import" {% if section == 'import' %}aria-current="page"{% endif %}>Hromadný import</a>
+      <a href="/trash" {% if section == 'trash' %}aria-current="page"{% endif %}>Koš</a>
+      <a href="/settings" {% if section == 'settings' %}aria-current="page"{% endif %}>Nastavení</a>
+    </nav>
+  </header>
+
+  {% if flash %}
+  <div class="flash" role="status">
+    <span>{{ flash.text }}</span>
+    {% if flash.undo_url %}
+    <form method="post" action="{{ flash.undo_url }}" class="inline">
+      <button type="submit" class="link">{{ flash.undo_label }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <main class="main {% block main_class %}{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <a href="/about">O aplikaci</a> · verze {{ version }} · funguje bez internetu
+  </footer>
+
+  <script src="/static/js/app.js?v={{ version }}"></script>
+  {% block scripts %}{% endblock %}
+  <script src="/static/vendor/htmx.min.js"></script>
+  <script defer src="/static/vendor/alpine-csp.min.js"></script>
+</body>
+</html>

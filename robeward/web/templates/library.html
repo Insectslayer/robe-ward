@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% set section = 'library' %}
+{% block title %}Knihovna{% endblock %}
+{% block content %}
+<h1>Knihovna</h1>
+<div class="empty">
+  <p>Knihovna je zatím prázdná.</p>
+  <p><a class="button primary" href="/patterns/new">Přidat střih</a> <a class="button" href="/import">Hromadný import</a></p>
+</div>
+{% endblock %}

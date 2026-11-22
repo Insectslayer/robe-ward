@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}O aplikaci{% endblock %}
+{% block content %}
+<h1>O aplikaci</h1>
+<p>Robe Ward {{ version }} – osobní knihovna střihů.</p>
+<p>Aplikace běží na tomto počítači a nikdy se nepřipojuje k internetu: žádné CDN, webová písma,
+  analytika ani kontrola aktualizací.</p>
+<h2>Použité knihovny</h2>
+<ul>
+  <li>htmx – BSD Zero Clause License</li>
+  <li>Alpine.js – MIT</li>
+  <li>pdf.js – Apache License 2.0</li>
+  <li>FastAPI, Starlette, Uvicorn, Jinja2 – MIT / BSD</li>
+  <li>pypdfium2 / PDFium – Apache 2.0 / BSD</li>
+  <li>Pillow – MIT-CMU</li>
+  <li>markdown-it-py – MIT</li>
+</ul>
+{% endblock %}
