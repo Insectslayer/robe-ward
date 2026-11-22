@@ -210,9 +210,10 @@ class PdfViewer {
     const style = getComputedStyle(this.stage);
     const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
     const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-    // Keep room for a vertical scrollbar so fitting the width doesn't add a horizontal one.
+    // The stage reserves the scrollbar gutter (CSS), so clientWidth doesn't change when a
+    // fitted page starts to scroll.
     return {
-      width: Math.max(50, this.stage.clientWidth - padX - 18),
+      width: Math.max(50, this.stage.clientWidth - padX - 2),
       height: Math.max(50, this.stage.clientHeight - padY - 4),
     };
   }

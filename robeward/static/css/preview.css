@@ -25,8 +25,9 @@
 .viewer-status { margin: 2rem auto; }
 
 /* PDF: page strip on the left, the page in a stage of fixed height that scrolls. */
-.preview--pdf .stage { height: 78vh; min-height: 20rem; }
-.preview--pdf .strip { max-height: calc(78vh + 2.6rem); }
+.preview--pdf .stage { height: 78vh; min-height: 20rem; scrollbar-gutter: stable; }
+.preview--pdf .strip { max-height: calc(78vh + 2.6rem); padding: 2px; }
+.preview .strip a[aria-current="true"] { outline-offset: -1px; }
 .preview .strip img { display: block; width: 100%; height: auto; background: #fff; }
 .preview .strip a span { display: block; padding-top: 2px; color: var(--muted); }
 .preview .strip a[aria-current="true"] span { color: var(--fg); font-weight: 600; }
