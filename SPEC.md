@@ -1,6 +1,6 @@
 # Robe Ward — Design Spec
 
-Status: v1 spec · 2026-10-13
+Status: v1 spec · draft · 2026-11-22
 
 ## 1. Overview
 
@@ -8,18 +8,23 @@ Robe Ward is a personal, local-first library for sewing patterns. It stores patt
 managed folder, keeps their metadata in SQLite, and serves a small web UI for browsing, previewing,
 editing and projecting patterns. It runs on the user's computer and can be used from other devices
 (e.g. a tablet) on the home network.
+It uses a local copy of [Pattern Projector](https://github.com/Pattern-Projector/pattern-projector)
+to project the patterns directly.
 
 ### Goals
 
 - Browse a pattern library as a thumbnail grid with filters and full-text search.
-- Preview patterns (cover, page thumbnails) and open any of a pattern's PDFs in full.
-- Open a locally hosted copy of Pattern Projector with one click, ready to load the pattern file.
+- Preview patterns (cover, page thumbnails) and any of a pattern's files (PDF, image, text).
+- Open a pattern file in a locally hosted copy of Pattern Projector with one click.
 - Add patterns one by one or in bulk; edit their metadata.
-- Find patterns by structured size or by body measurements.
+- Find patterns by size.
 - Soft-delete patterns to a trash and restore them.
+- Bundle a local customized version of Pattern Projector.
+- Automatic hand-off of a PDF to Pattern Projector, which handles the projection, and saving PDFs
+  stitched in Pattern Projector back into the library.
 - **Zero network egress.** The app never contacts the internet: no CDNs, web fonts, analytics,
   update checks or remote API calls.
-- **SI units throughout** and **localizable from day one** (English only in v1).
+- **SI units throughout** and **completely in Czech language**.
 
 ### Non-goals (v1)
 
@@ -27,17 +32,17 @@ editing and projecting patterns. It runs on the user's computer and can be used 
 - Cloud sync or remote access outside the LAN.
 - Backup/export (the library folder + DB file can be copied manually; see §11).
 - Automatic metadata extraction from PDFs.
-- Editing PDFs (layering, page tiling, merging).
-- Automatic hand-off of a PDF to Pattern Projector (upstream has no way to load a file from a URL);
-  the user loads the file manually (§8). Candidate for a future version.
+- Editing PDFs in Robe Ward itself (layering, page tiling, merging). Stitching is done in Pattern
+  Projector (§9).
 - Native mobile or desktop app packaging.
 - Imperial units or unit conversion.
-- Translations other than English (the infrastructure is in place; see §9).
+- Languages other than Czech. The UI text is written in Czech directly; there is no translation
+  layer.
 
 ## 2. Platforms & deployment
 
 - **Server:** Linux and Windows. Python 3.14+.
-- **Clients:** any modern browser (Firefox, Chrome, Safari on iPad/Android tablets) on localhost or the LAN.
+- **Clients:** any modern browser (Firefox, Chrome) on localhost or the LAN.
 - **Distribution:** a standard Python package (`pyproject.toml`), installed into a virtual
   environment with pip (`python -m venv .venv`, `pip install -e .`) and started with
   `robeward serve`. The project stays uv-compatible but doesn't require uv. No installer in v1.
@@ -50,23 +55,22 @@ editing and projecting patterns. It runs on the user's computer and can be used 
 | Concern | Choice | Notes |
 |---|---|---|
 | Web framework | FastAPI + Uvicorn | Async file streaming, form handling, simple routing. |
-| Templates | Jinja2 + `jinja2.ext.i18n` | Server-rendered HTML, gettext in templates. |
+| Templates | Jinja2 | Server-rendered HTML, Czech text. |
 | Interactivity | htmx + Alpine.js | Vendored into `static/vendor/`, never loaded from a CDN. |
-| Styling | Plain CSS (optionally Pico.css, vendored) | No build step. System font stack only. |
+| Styling | Plain CSS | No build step. System font stack only. |
 | Database | SQLite via stdlib `sqlite3` | FTS5 for search. WAL mode. |
 | Migrations | Numbered `.sql` files tracked with `PRAGMA user_version` | Applied automatically at startup. |
-| Localization | Babel (gettext catalogs, number/date/currency formatting) | See §9. |
 | PDF rendering | `pypdfium2` | Thumbnails, page count, page size. Permissive license, wheels for Linux/Windows. |
-| Image handling | Pillow | Cover upload resizing, WebP thumbnails. |
+| Image handling | Pillow | Image validation, cover generation (WebP), thumbnails. |
 | In-browser PDF viewer | pdf.js (vendored) | Used for the preview page; "Open full PDF" uses the browser's viewer. |
-| Projector | Pattern Projector, local build | See §8. |
+| Projector | Pattern Projector, local build | See §9. |
 | Config / paths | `platformdirs` + TOML config | |
 | Packaging / dev | venv + pip, `pytest`, `ruff` | |
 
 Rationale for server rendering over an SPA: the library is small (hundreds of patterns), the server is
 on localhost/LAN, and htmx covers search-as-you-type, inline edits and partial reloads without a Node
-toolchain. Alpine handles purely local UI state (tag inputs, the size picker, the measurement grid,
-the bulk-import review table).
+toolchain. Alpine handles purely local UI state (tag inputs, the size picker, the bulk-import review
+table).
 
 ## 4. Data storage
 
@@ -80,9 +84,8 @@ Defaults come from `platformdirs`; all paths are overridable in the config.
   library/
     <pattern_id>/                # numeric id, never renamed
       files/
-        <file_id>-<sanitized-original-name>.pdf
-      cover/
-        cover.webp               # uploaded cover, if any
+        <file_id>-<sanitized-original-name>.<ext>   # .pdf, .jpg/.png/.webp, .txt/.md
+        <file_id>-cover.webp     # the cover, generated by the app
   staging/<upload_id>/           # uploads awaiting save; cleaned after 24 h
   cache/
     thumbs/<file_id>/p<page>-<width>.webp   # regenerable, safe to delete
@@ -91,10 +94,13 @@ Defaults come from `platformdirs`; all paths are overridable in the config.
 ```
 
 - Directories are named by id, not by title, so renaming a pattern never moves files.
-- When a file is **added**, the source is **copied** into the library. The original is never touched.
+- When a file is **added**, the source is **copied** into the library unchanged. The original is
+  never touched. The only exception is the cover, which the app generates as WebP (§5.6).
 - Writes are atomic: copy to a temp file in the same directory, `fsync`, rename.
 - A SHA-256 of each file is stored. If an added file's hash already exists, the UI warns and offers
-  to add it anyway or skip.
+  to add it anyway or skip. Covers are not checked.
+- The extension of the stored file (chosen by the app from the detected content, not taken from the
+  upload) tells PDFs, images and text files apart; there is no separate media-type column.
 
 ### 4.2 Config (`config.toml`)
 
@@ -104,12 +110,9 @@ port = 8765
 data_dir = ""            # empty = platform default
 open_browser = true      # open the UI on `serve`
 trash_retention_days = 0 # 0 = never auto-purge
-language = "auto"        # "auto" = negotiate from Accept-Language; or a locale code, e.g. "en"
-currency = "EUR"         # default currency for new patterns
 projector_dir = ""       # Pattern Projector build; empty = robeward/static/projector
-max_upload_mb = 500      # largest accepted PDF upload
+max_upload_mb = 500      # largest accepted upload
 allowed_hosts = []       # extra Host header names accepted (besides localhost, IPs, hostname)
-pseudo_locale = false    # offer the en_XA pseudo-locale (translation/layout testing)
 ```
 
 The config file location comes from `platformdirs` (`~/.config/robeward/config.toml` on Linux,
@@ -119,87 +122,152 @@ an error.
 
 ## 5. Data model
 
+The schema diagram is `docs/schema.drawio`.
+
 All timestamps are ISO-8601 UTC text. **All lengths are stored in SI units with the unit in the
-column name** (`_cm`, `_m`, `_mm`); there are no unit columns and no conversions.
+column name** (`_cm`, `_m`, `_mm`); there are no unit columns and no conversions. Booleans are
+`INTEGER` 0/1.
 
-### 5.1 Vocabularies (extendable, localizable)
+**Foreign keys** are enforced: `db.connect()` sets `PRAGMA foreign_keys = ON` on every connection.
+Delete behaviour:
 
-Several fields draw from user-extendable lists. Each list ships with **built-in** entries that are
-translatable, and the user can add their own.
+| Foreign key | On delete | Effect |
+|---|---|---|
+| `pattern_tags.pattern_id`, `pattern_sizes.pattern_id`, `pattern_files.pattern_id` | `CASCADE` | Purging a pattern is a single `DELETE FROM patterns`; its tag links, size links and file rows go with it. |
+| `pattern_tags.tag_id`, `pattern_sizes.size_id` | `CASCADE` | Deleting a tag or size removes it from every pattern; the patterns stay. |
+| `tags.color_id`, `sizes.color_id` | `NO ACTION` | A color still in use can't be deleted (only a migration could try). |
 
-Common rule for all vocabulary tables:
+Cascades only remove database rows: files on disk and the thumbnail cache are removed by app code
+(§6.8). Moving a pattern to the trash only sets `deleted_at` and cascades nothing.
 
-- Built-in rows have a stable `slug` and `name = NULL`; their display name comes from the gettext
-  catalog (the msgids live in `robeward/vocab.py`, so `pybabel extract` picks them up).
-- User-created rows have `slug = NULL` and a literal `name`, shown as-is in every language.
-- Renaming a built-in row sets `name`, which then overrides the translation.
-- Built-in rows can be hidden (`is_hidden = 1`) but not deleted, so migrations can rely on their slugs.
+**Indexes.** Primary keys and `UNIQUE` constraints index themselves. In addition:
 
-#### `tags`
+| Index | Used by |
+|---|---|
+| `pattern_tags(tag_id)` | Tag filters, usage counts, re-indexing after tag changes, cascades when a tag is deleted. |
+| `pattern_sizes(size_id)` | The same for sizes. |
+| `pattern_files(pattern_id)` | Listing a pattern's files, cascades when a pattern is purged. |
+| `pattern_files(sha256)` | Duplicate check on upload. |
 
-One table for all tag-like facets, partitioned by `kind`:
+The partial unique index for covers (§5.4) contains only cover rows, so it doesn't replace
+`pattern_files(pattern_id)`. `patterns(deleted_at)` is deliberately not indexed: most patterns are
+active, so it wouldn't narrow library queries.
+
+### 5.1 Colors
+
+#### `colors`
+
+A curated, fixed palette used by tags and sizes. Seeded by a migration and read-only in the app (no
+settings page); the list changes only through a new migration.
 
 | Column | Type | Notes |
 |---|---|---|
 | id | INTEGER PK | |
-| kind | TEXT NOT NULL | `garment_type`, `audience` or `general`. |
-| slug | TEXT | Built-ins only. `UNIQUE(kind, slug)`. |
-| name | TEXT | User-created or renamed. `UNIQUE(kind, name COLLATE NOCASE)`. |
-| is_hidden | INTEGER | 0/1. |
+| slug | TEXT NOT NULL UNIQUE | Also the CSS class: `.color--<slug>`. |
+| name | TEXT NOT NULL | Czech name shown in the color picker. |
+| sort_order | INTEGER NOT NULL | Order of the swatches in the picker. |
+
+The actual colors live in `static/css/app.css`, not in the database: inline `style=""` is blocked
+by the CSP (§10), so each slug has a class that sets background, text and border together. Every
+color is a light background with dark text of the same hue, chosen to stay readable and distinct.
+
+Seeded palette:
+
+| slug | name |
+|---|---|
+| `gray` | Šedá |
+| `red` | Červená |
+| `orange` | Oranžová |
+| `yellow` | Žlutá |
+| `green` | Zelená |
+| `teal` | Tyrkysová |
+| `blue` | Modrá |
+| `purple` | Fialová |
+| `pink` | Růžová |
+| `brown` | Hnědá |
+
+Entries that reference a color have a nullable `color_id`; `NULL` means the neutral default style.
+In forms the color is picked from a row of swatches with a "no color" option.
+
+### 5.2 Tags
+
+#### `tags`
+
+One table for all tag-like facets, partitioned by `kind`. The list is user-extendable; it ships with
+**built-in** entries.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER PK | |
+| kind | TEXT NOT NULL | `garment_type`, `audience`, `fabric` or `general`. |
+| slug | TEXT | Built-ins only; NULL for user-created tags. `UNIQUE(kind, slug)`. |
+| name | TEXT NOT NULL | Display name. `UNIQUE(kind, name COLLATE NOCASE)`. |
+| is_hidden | INTEGER | 0/1. Hidden tags aren't offered in pickers and filters but stay on patterns. |
 | sort_order | INTEGER | Display order in pickers and filters. |
+| color_id | INTEGER FK → colors | NULL = neutral. |
+
+- A non-NULL `slug` marks a built-in tag. Built-ins can be renamed and hidden but not deleted, so
+  code and migrations can rely on their slugs.
+- User-created tags have `slug = NULL` and can be deleted.
+- `NOCASE` only folds ASCII; uniqueness of names (case- and diacritic-insensitive, e.g. "Šaty" =
+  "šaty" = "saty") is checked in app code.
 
 Built-in seeds:
 
-- `garment_type`: dress, skirt, trousers, shorts, jumpsuit, top, shirt, t_shirt, blouse, jacket,
-  coat, vest, cardigan, sweater, hoodie, underwear, swimwear, sleepwear, activewear, accessory, bag, hat.
-- `audience`: women, men, unisex, kids, teens, baby, plus_size, maternity.
-- `general`: none (free-form tags are all user-created).
+| kind | slug → name |
+|---|---|
+| `garment_type` | `dress` Šaty, `skirt` Sukně, `trousers` Kalhoty, `shorts` Šortky, `jumpsuit` Overal, `top` Top, `shirt` Košile, `t_shirt` Tričko, `blouse` Halenka, `jacket` Bunda, `coat` Kabát, `vest` Vesta, `cardigan` Kardigan, `sweater` Svetr, `hoodie` Mikina, `underwear` Spodní prádlo, `swimwear` Plavky, `sleepwear` Na spaní, `activewear` Sportovní, `accessory` Doplňky, `bag` Taška, `hat` Pokrývka hlavy |
+| `audience` | `women` Ženy, `men` Muži, `unisex` Unisex, `kids` Děti, `teens` Dospívající, `baby` Miminka, `plus_size` Nadměrné velikosti, `maternity` Těhotenské |
+| `fabric` | `cotton` Bavlna, `linen` Len, `viscose` Viskóza, `silk` Hedvábí, `wool` Vlna, `jersey` Úplet, `sweatshirt` Teplákovina, `fleece` Fleece, `softshell` Softshell, `denim` Džínovina, `flannel` Flanel, `chiffon` Šifon, `satin` Satén, `lining` Podšívka |
+| `general` | none (free-form tags are all user-created) |
 
 #### `pattern_tags`
 
 `pattern_tags(pattern_id, tag_id, PRIMARY KEY(pattern_id, tag_id))`. A pattern can have any number
-of garment types, audiences and general tags (e.g. a set that is both *dress* and *top*, for *women*
-and *teens*).
+of garment types, audiences, fabrics and general tags (e.g. a set that is both *dress* and *top*,
+for *women* and *teens*, sewn from *jersey* or *viscose*).
 
-#### `size_systems` and `sizes`
+### 5.3 Sizes
 
-| `size_systems` column | Type | Notes |
-|---|---|---|
-| id | INTEGER PK | |
-| slug, name, is_hidden, sort_order | | Vocabulary rule above. |
+#### `sizes`
 
-| `sizes` column | Type | Notes |
-|---|---|---|
-| id | INTEGER PK | |
-| system_id | INTEGER FK | |
-| label | TEXT NOT NULL | Not translated, e.g. "38", "XL", "116". `UNIQUE(system_id, label)`. |
-| ordinal | INTEGER NOT NULL | Order within the system; defines ranges ("34–52"). |
-
-Built-in systems (seeded with their sizes):
-
-| Slug | Sizes |
-|---|---|
-| `eu_women` | 30–64, step 2 |
-| `eu_men` | 42–66, step 2 |
-| `letter` | XXS, XS, S, M, L, XL, XXL, 3XL, 4XL, 5XL |
-| `kids_height` | 50–176 cm, step 6 (the label is the body height in cm) |
-| `us_women` | 00, 0–30, step 2 |
-| `uk_women` | 4–32, step 2 |
-
-Users add designer-specific systems (e.g. "Named Clothing 0–12") with their own ordered sizes.
-
-#### `measurement_types`
+Sizes work like tags: one table, partitioned by `kind`, which is the **size system** (e.g. `EU`,
+`US`). Unlike tag kinds, size kinds are free text: creating a size with a new kind creates a new
+system (e.g. a designer-specific "Named 0–12"). There is no separate size-system table.
 
 | Column | Type | Notes |
 |---|---|---|
 | id | INTEGER PK | |
-| slug, name, is_hidden, sort_order | | Vocabulary rule above. |
-| is_filterable | INTEGER | Offered in the "fits my measurements" filter. |
+| kind | TEXT NOT NULL | Size system. |
+| label | TEXT NOT NULL | The size, e.g. "38", "XL", "116". `UNIQUE(kind, label)`. |
+| sort_order | INTEGER NOT NULL | Order within the kind; defines ranges ("34–52"). |
+| is_hidden | INTEGER | 0/1. Hidden sizes aren't offered in pickers and filters but stay on patterns. |
+| color_id | INTEGER FK → colors | NULL = neutral. |
 
-Built-in seeds: height, bust, high_bust, underbust, waist, high_hip, hip, neck, shoulder_width,
-back_length, arm_length, inseam, thigh. All values are body measurements in **cm**.
+- Size systems are listed alphabetically by `kind`.
+- Renaming a system updates `kind` on all its sizes.
+- The color is stored per size; the UI offers a "color for the whole system" action that sets it on
+  every size of the kind, and new sizes added to a system take the color the system already uses.
+- Seeded sizes have no built-in protection: all sizes can be renamed, hidden and deleted. Seeds are
+  inserted once, by a migration.
 
-### 5.2 Patterns
+Seeded systems:
+
+| kind | Sizes |
+|---|---|
+| `EU` | 30–66, step 2 |
+| `US` | 00, 0–30, step 2 |
+| `UK` | 4–32, step 2 |
+| `Mezinárodní` | XXS, XS, S, M, L, XL, XXL, 3XL, 4XL, 5XL |
+| `Dětské` | 50–176, step 6 (the label is the body height in cm) |
+
+#### `pattern_sizes`
+
+`pattern_sizes(pattern_id, size_id, PRIMARY KEY(pattern_id, size_id))` — the exact set of sizes the
+pattern includes. A pattern can include sizes from several systems (e.g. EU 34–52 *and* XS–XXL).
+Ranges with gaps are representable (e.g. only even letter sizes).
+
+### 5.4 Patterns
 
 #### `patterns`
 
@@ -207,43 +275,13 @@ back_length, arm_length, inseam, thigh. All values are body measurements in **cm
 |---|---|---|
 | id | INTEGER PK | |
 | name | TEXT NOT NULL | |
-| designer | TEXT | Brand or designer; autocomplete from distinct values. |
-| difficulty | INTEGER | 1–5, NULL = unknown. |
-| fabrics | TEXT | Recommended fabrics. |
-| fabric_requirement | TEXT | Free text in SI units, e.g. "2.4 m at 140 cm width (size 40)". The form hint shows that format. |
-| fabric_width_cm | REAL | Optional: fabric width the requirement refers to. |
-| fabric_length_max_m | REAL | Optional: fabric needed for the largest size; enables sorting/filtering by fabric need. |
-| notions | TEXT | Zips, buttons, interfacing… |
-| source_url | TEXT | Stored only; never fetched by the app. |
-| purchase_date | TEXT | Date. |
-| price | NUMERIC | |
-| currency | TEXT | ISO 4217; defaults to the config `currency`. |
-| license | TEXT | e.g. "personal use", "small-batch commercial". |
+| fabric_notes | TEXT | Markdown, rendered safely like `notes`. Free text about fabrics: amounts, which fabric is for what, etc., e.g. "2,4 m při šířce 140 cm (velikost 40); viskóza na podšívku". The recommended fabrics themselves are `fabric` tags. |
+| hardware | TEXT | Zips, buttons, etc. required for the finished product. |
 | is_made | INTEGER | 0/1. |
-| rating | INTEGER | 1–5, meaningful when made. |
 | is_favorite | INTEGER | 0/1. |
 | notes | TEXT | Markdown, rendered safely (escaped HTML). |
-| cover_source | TEXT | `auto` or `upload`. |
-| cover_file_id | INTEGER FK → pattern_files | Which file's first page is the auto cover. NULL = choose automatically. |
 | created_at, updated_at | TEXT | |
 | deleted_at | TEXT | NULL = active; set = in trash. |
-
-#### `pattern_sizes`
-
-`pattern_sizes(pattern_id, size_id, PRIMARY KEY(pattern_id, size_id))` — the exact set of sizes the
-pattern includes. A pattern can include sizes from several systems (e.g. EU 34–52 *and* letter XS–XXL).
-Ranges with gaps are representable (e.g. only even letter sizes).
-
-#### `pattern_measurements` (size chart)
-
-| Column | Type | Notes |
-|---|---|---|
-| pattern_id | INTEGER FK | |
-| size_id | INTEGER FK | Must be one of the pattern's sizes (enforced in app code). |
-| measurement_type_id | INTEGER FK | |
-| value_cm | REAL NOT NULL | Body measurement in cm. |
-
-Primary key `(pattern_id, size_id, measurement_type_id)`.
 
 #### `pattern_files`
 
@@ -251,197 +289,461 @@ Primary key `(pattern_id, size_id, measurement_type_id)`.
 |---|---|---|
 | id | INTEGER PK | |
 | pattern_id | INTEGER FK, ON DELETE CASCADE | |
-| role | TEXT | `instructions`, `print` (A4/Letter), `copyshop` (A0/large format), `projector`, `other`. A fixed enum, labels translated. |
-| label | TEXT | Optional, e.g. "A4 with seam allowance". |
+| kind | TEXT NOT NULL | `cover`, `instructions`, `pattern` or `other` (see below). |
+| label | TEXT | Optional, e.g. "A4 se švovými přídavky". |
 | original_filename | TEXT | |
-| stored_path | TEXT | Relative to `library/`. |
+| stored_path | TEXT | Relative to `library/`. Its extension identifies the file type. |
 | sha256 | TEXT | Indexed. |
 | size_bytes | INTEGER | |
-| page_count | INTEGER | |
-| page_width_mm, page_height_mm | REAL | Of the first page; used to suggest a role and to show the paper size. |
-| sort_order | INTEGER | |
+| page_count | INTEGER | PDFs only; NULL for images and text. |
+| page_width_mm, page_height_mm | REAL | Of the first page; used to show the paper size. PDFs only. |
 | added_at | TEXT | |
 
-### 5.3 Search index
+A pattern has **at most one cover**: a partial unique index
+`UNIQUE(pattern_id) WHERE kind = 'cover'`. All other kinds can have any number of files.
 
-`patterns_fts` (FTS5): an external-content table over `name, designer, fabrics, notions, notes,
-tag_names`, where `tag_names` holds the **display names** of all the pattern's tags (garment types,
-audiences, general) in the configured index language. It's kept in sync by app code on every save,
-and fully rebuilt when tags are renamed/merged or the index language changes. Tokenizer:
+File kinds (a fixed list in code; the Czech labels live in the code too):
+
+| kind | Meaning | File types |
+|---|---|---|
+| `cover` | Picture shown on the library card and the detail page. At most one per pattern. | WebP, generated by the app (§5.6) |
+| `instructions` | Sewing instructions: steps, illustrations, size chart, fabric requirements. | PDF, JPEG, PNG, WebP, text (`.txt`, `.md`) |
+| `pattern` | The pattern pieces, in any layout: A4/Letter for home printing, A0 for a copy shop, or a projector file. The paper size is shown from the page dimensions. | PDF |
+| `other` | Anything else: fabric layouts, bonus pieces, photos, a license, notes. | PDF, JPEG, PNG, WebP, text (`.txt`, `.md`) |
+
+Text files must decode as UTF-8 or Windows-1250 (common for older Czech files) and contain no NUL
+bytes.
+
+Files have no stored order. The app lists them **by kind** (cover, instructions, pattern, other;
+within a kind by name) or **by name**; the name is the label if set, else the original filename,
+compared in Czech alphabetical order.
+
+### 5.5 Search index
+
+`patterns_fts` (FTS5): an external-content table over
+`name, fabric_notes, hardware, notes, tag_names, size_labels`:
+
+- `tag_names` holds the names of all the pattern's tags (garment types, audiences, fabrics, general);
+- `size_labels` holds the pattern's sizes grouped by system, each system name once followed by its
+  labels in order, e.g. "EU 34 36 38 40 Mezinárodní S M L". Searching "40" or "EU 40" finds patterns
+  with that size. Terms are matched independently, so "EU 40" also matches a pattern with EU sizes
+  and a size 40 in another system.
+
+It's kept in sync by app code on every save, and the affected patterns are re-indexed when tags are
+renamed, merged or deleted and when sizes or size systems are renamed or deleted. Tokenizer:
 `unicode61 remove_diacritics 2` so "šaty" matches "saty".
 
-With `language = "auto"` the index uses the first available locale (`en` in v1); see §9.
+### 5.6 Cover
 
-### 5.4 Automatic cover selection
+The cover is always a WebP image generated by the app, at most 1200 px on the longer side, stored
+as the pattern's single `cover` file. It's created from one of:
 
-When `cover_source = auto`: use `cover_file_id` if set, else the first `instructions` file, else the
-first file by `sort_order`. Render page 1.
+- an **uploaded image** (JPEG, PNG, WebP) or **PDF** (page 1), given in the form's Cover section;
+- **another file of the pattern**, chosen by the user: page 1 of a PDF, or an image.
+
+The cover is independent of its source: deleting or replacing the source file doesn't change it.
+Setting a new cover replaces the old one. A pattern without a cover shows a placeholder image.
+`original_filename` of the cover records the file it was made from.
+
+In the Czech UI the cover is called **náhled**.
 
 ## 6. Features
 
 ### 6.1 Library (home page)
 
-- A responsive grid of cards: cover, name, designer, garment types, size summary (e.g. "EU 34–52"),
-  and badges (favorite ★, made ✓, difficulty).
+- A responsive grid of cards: cover, name, garment types, size summary (e.g. "EU 34–52"), and
+  badges (favorite ★, made ✓). Tags and sizes are shown as chips in their color.
 - **Search box:** FTS query, debounced (`hx-trigger="input changed delay:250ms"`), replaces the grid
   partial. The URL is updated (`hx-push-url`) so searches are bookmarkable and Back works.
 - **Filter sidebar** (collapsible drawer on narrow screens). Within a facet, multiple values are
   combined with OR; facets are combined with AND.
   - Garment type (multi-select, OR).
   - Audience (multi-select, OR).
+  - Fabric (multi-select, OR).
   - Tags (multi-select; AND, since general tags are usually refinements).
   - **Size:** pick a size system and one or more sizes → patterns that include any of them.
-  - **Fits my measurements:** enter values (cm) for any filterable measurement type (e.g. bust 92,
-    waist 74, hip 100) and a tolerance (default ±2 cm) → patterns with at least one size whose chart
-    matches *every* entered measurement within tolerance. The matching size label is shown on the
-    card ("fits 40"). Patterns without a chart for those measurement types don't match; a counter shows
-    "N patterns have no size chart" with a link to list them.
-    The filter applies only while its **"Only patterns with a size that fits"** checkbox is ticked
-    (`fit=1`); values entered without it are kept in the form but don't filter. The "list them" link
-    shows the patterns without a chart for the entered measurement types (`nochart=1`).
-  - Difficulty range, made / not made, favorites only.
-  - The measurement values entered (and the tolerance) are remembered per browser (localStorage)
-    and filled in when the URL brings none.
+  - Made / not made, favorites only.
   - The garment type, audience and tag facets list only entries in use by active patterns (plus
-    any that are selected), each with its usage count; hidden vocabulary entries are not offered.
-- **Sort:** recently added (default), name, designer, recently updated, rating, fabric needed
-  (`fabric_length_max_m`, least first; patterns without it last). Search results follow the chosen
-  sort too; there is no relevance ranking.
+    any that are selected), each with its usage count; hidden entries are not offered.
+- **Sort:** recently added (default), name, recently updated. Search results follow the chosen sort
+  too; there is no relevance ranking.
 - Quick toggle of favorite directly on the card (htmx `POST`, swaps the badge).
+- **Multi-select:** a **Vybrat** button switches the grid to selection mode with a checkbox on each
+  card, plus **Vybrat vše (N)**, which selects every pattern matching the current search and filters
+  (not only the loaded cards). An action bar applies to the selection:
+  - add or remove tags of any kind (garment type, audience, fabric, general);
+  - mark as made / not made, favorite / not favorite;
+  - move to the trash, with an **Undo** that restores all of them (§6.8).
+
+  Each changed pattern gets a new `updated_at` and is re-indexed. Changing the search or filters
+  clears the selection.
 - Empty state with an "Add pattern" call to action.
 - Pagination: infinite scroll via `hx-trigger="revealed"`, 48 cards per page.
 
 ### 6.2 Pattern detail
 
-- Header: cover, name, designer, garment type and audience chips, badges, and **Edit**, **Delete** buttons.
-- Metadata panels: sizing (sizes per system), materials, provenance, notes.
-- **Size chart:** table with sizes as rows and measurement types as columns, values in cm.
-- **Files list:** role, label, page count, paper size (named when it matches A0–A4 or US Letter
-  within ±2 mm, else "W × H mm"), file size. Per-file actions:
-  - **Preview**: opens the preview view (§6.3).
-  - **Open PDF**: `GET /files/{id}/raw` with `Content-Disposition: inline` in a new tab (the browser's
-    own PDF viewer).
+- Header: cover, name, garment type and audience chips, badges, and **Edit**, **Stáhnout vše**,
+  **Delete** buttons.
+- Metadata panels: sizing (sizes per system), materials (fabric chips, fabric notes, hardware),
+  notes.
+- **Quick notes:** the notes panel has an edit button that swaps it for the Markdown editor in
+  place (htmx), so a note can be added while sewing without opening Edit. Saving uses the same
+  `updated_at` check as Edit (§6.6); on a conflict the typed text stays in the editor with a
+  "reload" message so it isn't lost.
+- **Stáhnout vše** downloads all the pattern's files as one ZIP, streamed and built on the fly
+  (stored without compression, since PDFs are already compressed). The ZIP is named after the
+  pattern; files keep their original filenames (UTF-8, " (2)" appended on clashes), and the cover is
+  included as `náhled.webp`.
+- **Files list:** kind, label, page count, paper size (named when it matches A0–A4 or US Letter
+  within ±2 mm, else "W × H mm"), file size. Sorted by kind (default) or by name (§5.4), switchable
+  in the list header. Per-file actions:
+  - **Preview** (Czech label **Zobrazit**; "náhled" is reserved for the cover): opens the preview
+    view (§6.3).
+  - **Open**: `GET /files/{id}/raw` with `Content-Disposition: inline` in a new tab (the browser's
+    own viewer).
   - **Download**: same with `attachment`.
-  - **Project**: opens the local Pattern Projector in a new tab and shows a hint for loading this
-    file there manually (§8). Shown for every file; highlighted for `projector` and `copyshop` roles.
+  - **Project** (PDFs): opens the file in the local Pattern Projector in a new tab (§9). Shown for
+    every PDF; highlighted for `pattern` files.
 
 ### 6.3 Preview
 
-- Page thumbnail strip (lazy-loaded WebP thumbnails, rendered on demand and cached).
-- Main pane: vendored pdf.js viewer with zoom and page navigation.
-- Thumbnails for large-format pages (A0) are rendered at a capped pixel size to bound memory and time.
+One preview page for every file type:
+
+- **PDF:** page thumbnail strip (lazy-loaded WebP thumbnails, rendered on demand and cached) and a
+  main pane with the vendored pdf.js viewer (zoom, page navigation). Thumbnails for large-format
+  pages (A0) are rendered at a capped pixel size to bound memory and time.
+- **Image** (including the cover): the image fitted to the window, with zoom to 100 %.
+- **Text** (decoded as UTF-8, else Windows-1250): `.txt` files as escaped, preformatted text;
+  `.md` files rendered as Markdown with the same safe renderer as notes (HTML in the file is
+  escaped, links get `rel="noreferrer noopener"`, images pointing outside the app aren't loaded).
+  A button switches to the raw source. Files over 1 MB show the first 1 MB with a note.
 
 ### 6.4 Add pattern
 
-1. Upload one or more PDFs (file picker or drag-and-drop; upload progress shown).
-2. Files are stored in the staging area, hashed and inspected (page count, page size). Duplicates are flagged.
-3. The form asks for metadata (same sections as Edit, §6.6). A role is suggested for each file:
-   - first page ≥ A1 → `copyshop`;
-   - filename matches an `instructions` keyword → `instructions`;
-   - filename contains "projector" → `projector`;
-   - A4/Letter → `print`;
-   - otherwise `other`.
+1. Upload one or more files or folders (file picker or drag-and-drop; upload progress shown).
+   Accepted types per kind are listed in §5.4. All supported files inside a folder, at any depth,
+   become files of this pattern; archives count as folders (§6.4.3).
+2. Files are stored in the staging area, hashed and inspected (page count, page size). Duplicates
+   are flagged. Each file gets a suggested kind (§6.4.1); the user changes it as needed.
+3. The form asks for metadata (same sections as Edit, §6.6).
+   The name defaults to the name of the uploaded folder, or else of the first file, without
+   extension; the user edits it.
+4. **Cover:** upload a cover image or PDF, or pick one of the uploaded PDFs or images to make the
+   cover from (§5.6). The picker preselects the suggested cover (§6.4.2); the user can change it or
+   choose no cover. Each image and PDF in the file list has a **Jen jako náhled** action: it makes
+   the file the cover source and removes it from the pattern's files, so e.g. an uploaded
+   `cover.jpg` becomes the cover without also being stored as an `other` file.
+5. On save, files move from staging into `library/<pattern_id>/files/` and the cover is generated:
+   DB rows are inserted first, files are written, then commit; on failure the files are removed and
+   the transaction is rolled back.
+6. Staging directories older than 24 h are cleaned up at startup.
 
-   Role keywords are a per-language list in the code (e.g. "instruction", "anleitung", "návod",
-   "manual") and match regardless of the UI language. The name defaults to the filename without
-   extension and without role keywords.
-4. On save, files move from staging into `library/<pattern_id>/files/`: DB rows are inserted first,
-   files are moved, then commit; on failure the files are removed and the transaction is rolled back.
-5. Staging directories older than 24 h are cleaned up at startup.
+#### 6.4.1 Kind suggestion
+
+`importer.suggest_kind` (shared by single upload, the bulk-import review table and the CLI)
+suggests a kind from the filename and the file type. The first matching rule wins:
+
+| # | Condition | Suggested kind |
+|---|---|---|
+| 1 | The filename contains an instructions keyword | `instructions` |
+| 2 | Image or text file | `other` |
+| 3 | PDF whose first page is larger than A3 | `pattern` |
+| 4 | Any other PDF | `pattern` |
+
+Instructions keywords: návod, instrukce, postup, instructions, instruction, manual, tutorial,
+guide, anleitung. They're matched case- and diacritic-insensitively as whole words, with the
+filename split on spaces, `_`, `-` and `.` (so `Ella-navod-A4.pdf` → `instructions`). `cover` is
+never suggested; the cover has its own field. The PDF content is not analysed (see Non-goals).
+
+#### 6.4.2 Cover suggestion
+
+`importer.suggest_cover` (shared by Add, the bulk-import review table and the CLI) picks the file to
+generate the cover from. The first match wins; "first" means first by name:
+
+1. the first image;
+2. the first `instructions` PDF or image (page 1 of a PDF);
+3. the first `pattern` PDF (page 1);
+4. no cover.
+
+Filenames are not matched against keywords.
+
+#### 6.4.3 Archives
+
+An archive is **treated as a folder** wherever files are accepted (Add, bulk import, CLI),
+including archives inside folders or other archives (at most 3 levels deep). It's unpacked in the
+staging area and named after its filename without extension; the archive itself isn't stored.
+
+- Formats (Python standard library): ZIP and TAR (`.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`),
+  detected by content.
+- ZIP filenames without the UTF-8 flag are decoded as CP852 (what Czech Windows uses), not CP437.
+- Limits per outermost archive, including archives inside it: the unpacked size counts against
+  `max_upload_mb`, at most 1000 entries. Encrypted archives are rejected with a message. See §10 for
+  path safety.
 
 ### 6.5 Bulk import
 
-- Entry points: pick multiple files or a folder (`<input webkitdirectory>`) or drag a folder onto the
-  page; and a CLI command `robeward import <path>...` for large imports from the server machine.
-- **Grouping rule:** files in the same immediate subfolder become one pattern (subfolder name →
-  pattern name); loose files at the top level each become their own pattern.
-  The "top level" is each picked folder, dropped folder or folder given to the CLI (its own
-  name is not used); individually picked/dropped files are loose. Files nested deeper (e.g.
-  `Ella/A0/x.pdf`) belong to their immediate-subfolder pattern (`Ella`). Non-PDF and hidden
-  or system files (`.DS_Store`, `._x.pdf`, `Thumbs.db`) are skipped and listed. A dropped
-  single pattern folder therefore yields one row per file, which the user merges.
-- Grouping runs on the server (`importer.group_files`, shared with the CLI): the page asks
-  `POST /import/proposal` which paths to upload, uploads them one by one via `POST /uploads`,
-  then posts the upload ids to `POST /import/proposal` again to get the rows. Commit posts one
+Bulk import creates **many patterns at once**, e.g. when moving an existing collection into Robe
+Ward. (Several files for one pattern are added with the Add form, §6.4.)
+
+- **Entry points:** pick multiple files or a folder (`<input webkitdirectory>`) or drag a folder
+  onto the page; and a CLI command `robeward import <path>...` for large imports from the server
+  machine.
+- **Grouping** (`importer.group_files`, shared with the CLI) works on a **tree** of the imported
+  folders (archives are folders, §6.4.3):
+  - The roots are each picked folder, dropped folder or folder given to the CLI. Individually
+    picked or dropped files are loose files at the root.
+  - Every folder below a root is a **node**.
+  - Unsupported files and hidden or system files (`.DS_Store`, `._x.pdf`, `Thumbs.db`) are skipped
+    and listed.
+  - Each node has a mode: **Jeden střih** (one pattern) or **Rozdělit podle složek** (split).
+    - *One pattern:* the node becomes one row with all supported files below it, at any depth.
+      The pattern name is the folder's name.
+    - *Split:* each folder inside the node becomes a child node with its own mode, and
+      each loose file directly inside becomes its own row (name = filename without extension).
+      Splitting is therefore recursive.
+  - Roots start as split, so a picked collection folder works without any clicks. A root folder
+    has the switch too: dropping a single pattern's folder and switching it to *one pattern* makes
+    one row named after the folder.
+- **Guessed mode** for every other node:
+  1. If the node contains only a single folder (and no supported files), look at that folder
+     instead.
+  2. If what's left contains two or more folders and no supported files of its own, guess
+     **split**, and guess each child the same way.
+  3. Otherwise guess **one pattern**.
+
+  Examples: `Střihy/Named/Ella/…` and `Named/Kalle/…` → `Named` is split, `Ella` and `Kalle` are
+  patterns. `Ella/Ella_navod.pdf` + `Ella/A0/…` → one pattern. `Ella/A0/` + `Ella/A4/` with no
+  files directly in `Ella` is guessed as split and needs one click to fix.
+- **Rows are derived** from the tree and the node modes; they're not stored as a list. Switching a
+  node back to *one pattern* collapses its subtree into one row again, so the switch is its own
+  undo. Edits are stored where they survive regrouping:
+  - per file (kind, import checkbox): kept whichever row the file ends up in;
+  - per node (name, tags, cover): kept by the node's path, so a row that disappears and comes back
+    has its edits again.
+
+  Manual merges and file split-outs (below) don't fit the tree: switching a node clears those
+  inside its subtree, after a warning if there are any.
+- **Flow:** grouping needs only the paths, so the review table appears right away. The page sends
+  the paths to `POST /import/proposal` and gets the proposed tree and the list of files to upload;
+  it then uploads the files one by one via `POST /uploads` in the background while the user reviews.
+  Each row shows its upload progress. An archive appears as one pending row until it's uploaded and
+  unpacked; then its contents and guessed mode are filled in. Duplicate markers appear once a
+  file's hash is known. A row can be committed once all its files are uploaded; commit posts one
   row per `POST /import` request (each saved in its own transaction).
-- **Review table** (Alpine.js): one row per proposed pattern with editable name, designer, garment
-  types, audiences and tags; expandable file list with role selectors; the ability to merge rows,
-  split a file out, or exclude a row. Duplicates (by hash) are pre-excluded and marked. Sizes and
-  size charts aren't edited here; they're filled in later via Edit.
-- **Commit** imports the patterns one at a time and shows per-row results. A failure in one row does
-  not abort the others.
-- The CLI applies the same grouping and role heuristics without review, prints a summary, and
-  supports `--dry-run`, `--designer`, `--garment-type`, `--audience` and `--tag` defaults (values
-  matched against vocabulary names/slugs; unknown values are created).
+- **Defaults for all rows:** fields above the table for garment types, audiences, fabrics and tags
+  that are added to every row (like the CLI options below); each row can still be edited.
+- **Review table** (Alpine.js), one row per proposed pattern, grouped and indented by the tree:
+  - each node shows its folder name and the **Jeden střih / Rozdělit podle složek** switch;
+  - editable name, garment types, audiences, fabrics and tags;
+  - an expandable file list with a kind selector (pre-filled by §6.4.1) and an **import** checkbox
+    per file. Duplicate files (by hash) start unticked and marked. A row with no ticked files is
+    excluded;
+  - a **cover picker** listing the row's PDFs and images plus "no cover", pre-filled by §6.4.2. The
+    cover source can be a file whose import checkbox is unticked: the cover is generated from it,
+    but the file itself isn't stored (e.g. a separate `cover.jpg`). To make this discoverable:
+    - each image and PDF in the file list has a **Jen jako náhled** action that makes it the cover
+      source and unticks it in one click;
+    - an unticked file that is the cover source shows a **jen náhled** badge instead of looking
+      dropped; ticking it again keeps it as the cover source and also imports it;
+    - unticked files stay in the cover picker, marked "(neimportuje se)"; when one is selected, a
+      note under the picker says "Náhled se vytvoří z tohoto souboru, samotný soubor se neuloží.";
+  - actions to merge rows, split a file out into its own row, or exclude a row.
+
+  Sizes aren't edited here; they're filled in later via Edit.
+- **Commit** imports the patterns one at a time and shows per-row results; successful rows link to
+  the new pattern. A failure in one row does not abort the others. Afterwards a summary shows the
+  counts ("18 importováno, 2 selhalo"), a filter shows only failed rows, and **Zkusit znovu vše**
+  retries every retryable failure. Leaving the page while uploads are running or rows are
+  uncommitted asks for confirmation.
+- **Failures.** Each row is saved atomically (§6.4 step 5), so a row is never half-imported:
+
+  | Failure | Handling |
+  |---|---|
+  | Upload interrupted (network, server restarting) | Retried automatically 3 times with backoff, then **Zkusit znovu** on the file. The browser keeps the `File` objects while the page is open, so nothing is picked again. The row can't be committed until the file is uploaded or unticked. |
+  | File rejected (invalid PDF, too large, encrypted archive, undecodable text) | Permanent: the file is marked with the reason and unticked; the rest of the row can be committed. |
+  | Upload expired (staging cleaned after a server restart) | The commit response lists the missing uploads; the page re-uploads them and repeats the commit automatically. |
+  | Invalid row data (empty name, …) | The incorrect fields are highlighted with the message; the user fixes them and commits the row again. |
+  | Cover generation failed | Not fatal: the pattern is imported without a cover and the row shows a warning. |
+  | Server error, or no response to the commit | The row shows the error and **Zkusit znovu**. |
+
+  Retrying a commit is safe: a saved row leaves a marker in each of its staging upload directories
+  with the pattern id, and a commit with already-used upload ids returns "already imported as
+  pattern X" instead of creating a duplicate. The markers are removed with the staging cleanup.
+- **CLI:** applies the same grouping and guessed modes, kind suggestion (§6.4.1) and cover
+  suggestion (§6.4.2) without review, imports every supported file, and prints a summary. Options:
+  - `--dry-run`: print the tree with each node's mode and the resulting patterns, import nothing;
+  - `--single <path>` and `--split <path>` (repeatable): override a node's mode; paths are relative
+    to the import root, e.g. `--single Named/Ella`, `--split Střihy.zip`;
+    `--single .` imports the whole root folder as one pattern;
+  - `--no-cover`;
+  - `--allow-duplicates`: import files whose hash already exists (skipped by default, like the
+    unticked duplicates in the review table);
+  - `--garment-type`, `--audience`, `--fabric` and `--tag` defaults (values matched against tag
+    names and slugs; unknown values are created).
+
+  The intended workflow is a dry run, one or two overrides, then the import. Each failed row is
+  printed with its error and the exit status is 1 if any row failed. Running the same command again
+  retries only the failed rows: the imported ones consist of duplicates and are skipped.
 
 ### 6.6 Edit pattern
 
-- Same form as Add, prefilled. Sections: Basics, Garment & audience, Sizes, Size chart, Materials,
-  Provenance & tracking, Notes, Files, Cover.
-- **Garment type / audience / tags:** three tag inputs, each limited to its `kind`, with autocomplete
-  from the vocabulary and an inline "Create “…”" option that adds a new user entry.
+- Same form as Add, prefilled. Sections: Basics, Garment & audience, Sizes, Materials, Status (made,
+  favorite), Notes, Files, Cover.
+- **Everything is editable** after creation: every field, tag and size, and for files their kind,
+  label and content.
+- **Garment type / audience / fabric / tags:** four tag inputs, each limited to its `kind`, with
+  autocomplete from the list and an inline "Create “…”" option that adds a new user tag. The fabric
+  input is in the Materials section.
 - **Sizes** (Alpine): add one or more size systems; for each, choose a from–to range which
   checks every size in between, then untick individual sizes if needed. "Add size system…" also
   allows creating a new custom system with its sizes inline.
-- **Size chart** (Alpine): a grid with the pattern's sizes as rows; the user adds measurement-type
-  columns (defaults suggested: bust, waist, hip; height for `kids_height`). Numeric inputs in cm,
-  accepting the locale's decimal separator. Removing a size from the Sizes section removes its chart row.
-- **Fabric requirement:** the free text plus the optional structured width (cm) and maximum length (m).
+- **Materials:** fabric tags, fabric notes (Markdown, same editor as Notes) and hardware (free text).
 - **Files:** add files, remove a file (removing it deletes the stored file after confirmation),
-  change role/label, reorder.
-- **Cover:** "Automatic" (with a picker for which file to use) or "Upload image" (JPEG/PNG/WebP;
-  resized to max 1200 px, stored as WebP). Uploading replaces any previous cover.
+  change kind/label. The kind selector doesn't offer `cover`; the cover has its own section.
+- **Nahradit soubor** (replace file), e.g. for a corrected version from the designer: uploads a new
+  file in place of an existing one, applied when the form is saved. The file keeps its id, kind and
+  label; the old content is discarded (no versioning). The new file must be an accepted type for the
+  kind (§5.4); `original_filename`, `sha256`, size and page data are recalculated, the stored file is
+  renamed if its extension changes, and its thumbnails are deleted. A duplicate hash warns as on
+  upload. The write is atomic, as for stitched PDFs (§9.3).
+- **Cover:** shows the current cover; replace it by uploading an image or PDF or by picking one of
+  the pattern's files (§5.6), or remove it.
+- **Notes:** Editor textbox supports formatting text with buttons; a button for showing raw markdown
+  output.
 - Validation is done server-side; on error the form partial is re-rendered with messages.
 - `updated_at` is used for optimistic concurrency: if the pattern changed since the form was loaded
   (e.g. edited on the tablet), the save is rejected with a "reload" message.
 
-### 6.7 Vocabulary management
+### 6.7 List management
 
-A **Settings → Lists** page with one tab per vocabulary: garment types, audiences, tags, size systems
-(with their sizes), measurement types. For each entry: usage count, **rename**, **hide/show**
-(built-ins), **delete** (user entries; confirmation shows how many patterns use it), **merge into…**
-(re-points all references, then deletes the source), and **reorder** for display order. Size systems
-also allow adding, renaming and reordering sizes; deleting a size that is in use requires confirmation
-and removes it from those patterns and their charts.
+A **Settings → Lists** page with one tab per list: garment types, audiences, fabrics, tags, sizes.
 
-Details (as implemented):
+Tags (garment types, audiences, fabrics, general): for each entry, usage count, **rename**, **color**,
+**hide/show**, **delete** (user tags only; confirmation shows how many patterns use it),
+**merge into…** (re-points all references, then deletes the source), and **reorder** for display
+order.
 
 - Usage counts include patterns in the trash (deleting/merging affects them too).
-- Names are unique per list, compared case- and diacritic-insensitively against every other
-  entry's display name and, for built-ins that aren't renamed, their names in all locales. Renaming a
-  built-in to its default name clears the override; **Reset to default name** does the same.
-- Hide/show is offered for every entry (not only built-ins); hidden entries stay on patterns.
-- **Merge** is offered for tags and measurement types, not size systems (sizes are system-specific).
-  Merging a *built-in* source moves its references and then **hides** it, since built-ins can't be
-  deleted. Measurement-type merges keep the target's value where a size has values for both.
-- A size system keeps at least one size (otherwise seeding would re-create a built-in's sizes).
-- Tag renames/merges/deletes re-index only the affected patterns; `updated_at` is not changed.
-- Confirmations are inline expandable panels (`<details>`), so the pages need no JavaScript.
+- Names are unique per list, compared case- and diacritic-insensitively.
+- Merging a *built-in* source moves its references and then **hides** it, since built-ins can't be
+  deleted.
+- Tag renames/merges/deletes re-index only the affected patterns; `updated_at` is not changed. The
+  same applies to renaming or deleting sizes and size systems (§5.5).
+
+Sizes: the systems are listed with their sizes. Per system: **rename** (updates every size's
+`kind`) and **color for the whole system**. Per size: **rename**, **color**, **hide/show**,
+**reorder** within the system, and **delete**. Adding sizes takes a comma-separated list of labels;
+a new system is created by adding sizes under a new name. Deleting a size that is in use requires
+confirmation and removes it from those patterns. A system disappears when its last size is deleted.
+
+Confirmations are inline expandable panels (`<details>`), so the pages need no JavaScript.
 
 ### 6.8 Delete, trash and restore
 
 - **Delete** sets `deleted_at`. The pattern disappears from the library and search; its files stay on disk.
 - **Trash page** lists deleted patterns with **Restore** and **Delete permanently**, plus **Empty trash**.
-- Permanent deletion removes DB rows and the `library/<pattern_id>/` directory and thumbnail cache.
+- Permanent deletion deletes the `patterns` row (the rest cascades, §5) and removes the
+  `library/<pattern_id>/` directory and the thumbnail cache of its files.
 - If `trash_retention_days > 0`, items older than that are purged at startup.
 - Deleting from the detail page redirects to the library with a "moved to the trash" message and an
   **Undo** button. Flash messages travel in a short-lived cookie holding only a message key and a
-  numeric id; the text is translated when the next page renders.
+  numeric id; the text is looked up when the next page renders.
 - Only patterns in the trash can be purged (`POST /patterns/{id}/purge` returns 404 otherwise).
 
-## 7. Routes
+## 7. Workflows
+
+Typical scenarios, end to end. They show how the features fit together; details are in the
+referenced sections.
+
+### 7.1 First start
+
+1. Install and run `robeward serve`; the browser opens the empty library (§2).
+2. For the tablet: set `host = "0.0.0.0"` and open `http://<computer>:8765` there (§2, §4.2).
+3. The empty library offers **Add pattern** and bulk import.
+
+### 7.2 Moving an existing collection in
+
+1. Drop the collection folder or archive on the import page (§6.5).
+2. Check the guessed grouping and fix it with the **Jeden střih / Rozdělit podle složek** switch;
+   set defaults for all rows (e.g. audience "Ženy").
+3. Check kinds and covers per row, commit, retry failed rows.
+4. For a large collection on the server machine: `robeward import --dry-run`, adjust with
+   `--single`/`--split`, then import.
+5. Refine in the library with multi-select, e.g. tag a group of patterns at once (§6.1).
+
+### 7.3 Adding a newly bought pattern
+
+1. Drop the designer's ZIP (or the files) on **Add pattern** (§6.4).
+2. Check the suggested kinds and cover; fill in name, garment type, audience, fabrics, sizes and
+   fabric notes.
+3. Save.
+
+### 7.4 Finding something to sew
+
+1. Filter by garment type, audience, fabric and size, or search; search also matches sizes,
+   fabric notes and notes (§6.1, §5.5).
+2. Bookmark useful searches; the URL holds the search and filters.
+3. Mark candidates as favorites.
+
+### 7.5 Printing
+
+- Home printer: open the A4 `pattern` file and print from the browser's viewer (§6.2).
+- Copy shop: download the A0 file, or **Stáhnout vše** to take everything on a USB stick (§6.2).
+
+### 7.6 Projecting
+
+1. On the computer connected to the projector, open the pattern (locally or over the LAN) and click
+   **Project** on a `pattern` file (§6.2).
+2. Calibrate in Pattern Projector. For a tiled A4 file, stitch it and export: replace the original,
+   add it as a new file, or just download it (§9).
+3. Next time, the stitched file opens ready to project.
+
+### 7.7 Sewing
+
+1. Open the instructions on the tablet with **Zobrazit** (§6.3).
+2. Add quick notes on the detail page without opening Edit, e.g. "prodloužit o 3 cm" (§6.2).
+3. When finished, mark the pattern as made; photos of the result can be added as `other` images
+   (§6.6).
+
+### 7.8 Updating a pattern
+
+- The designer releases a corrected version: **Edit → Nahradit soubor**; kind and label stay, the
+  old version is discarded (§6.6).
+- Anything entered earlier can be changed in Edit: name, tags, sizes, materials, notes, files and
+  cover.
+
+### 7.9 Organising
+
+- Tag, mark or trash many patterns at once with multi-select in the library (§6.1).
+- **Settings → Lists**: rename, merge, color, hide and reorder tags and sizes (§6.7).
+
+### 7.10 Cleaning up
+
+1. **Delete** moves a pattern to the trash, with **Undo** (§6.8).
+2. Restore or delete permanently from the trash, or empty it.
+
+### 7.11 Maintenance
+
+- Backup: stop the app and copy the data directory (§11).
+- After manual changes in the data directory: `robeward check`; if needed
+  `robeward thumbs --rebuild` and `robeward reindex` (§11).
+
+## 8. Routes
 
 HTML pages (full page or htmx partial depending on the `HX-Request` header):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/` | Library grid (query params: `q`, `gt`, `aud`, `tag`, `sys`, `size`, `fit`, `m_<measurement type id>`, `tol`, `nochart`, `dmin`, `dmax`, `made`, `fav`, `sort`, `page`). |
+| GET | `/` | Library grid (query params: `q`, `gt`, `aud`, `fab`, `tag`, `sys`, `size`, `made`, `fav`, `sort`, `page`). |
 | GET | `/patterns/new` | Add form. |
 | POST | `/patterns` | Create. |
 | GET | `/patterns/{id}` | Detail. |
 | GET | `/patterns/{id}/edit` | Edit form. |
 | POST | `/patterns/{id}` | Update. |
 | POST | `/patterns/{id}/favorite` | Toggle favorite (partial). |
+| POST | `/patterns/{id}/notes` | Save notes from the detail page (partial; `updated_at` check). |
+| GET | `/patterns/{id}/files.zip` | Download all the pattern's files as a ZIP. |
+| POST | `/patterns/bulk` | Apply a multi-select action to `ids` (§6.1). |
 | POST | `/patterns/{id}/delete` | Move to trash. |
 | POST | `/patterns/{id}/restore` | Restore. |
 | POST | `/patterns/{id}/purge` | Delete permanently. |
@@ -451,147 +753,106 @@ HTML pages (full page or htmx partial depending on the `HX-Request` header):
 | POST | `/uploads` | Upload files to staging; returns inspected file info (JSON for Alpine, or partial). |
 | POST | `/import/proposal` | Bulk import: which paths to upload / proposed patterns for staged uploads (JSON). |
 | POST | `/import` | Commit a bulk import (JSON rows; per-row results). |
-| GET | `/files/{id}/preview` | Preview page. |
-| GET | `/files/{id}/raw` | Stream the PDF (supports HTTP Range for pdf.js). `?download=1` for attachment. |
-| GET | `/files/{id}/pages/{n}.webp` | Page thumbnail (`?w=` width, clamped). |
-| GET | `/patterns/{id}/cover.webp` | Cover image. |
-| GET | `/projector`, `/projector/...` | Static local Pattern Projector build (§8); locale-less URLs redirect to a locale. |
+| GET | `/files/{id}/preview` | Preview page (PDF, image or text). |
+| GET | `/files/{id}/raw` | Stream the file (supports HTTP Range for pdf.js). `?download=1` for attachment. |
+| GET | `/files/{id}/pages/{n}.webp` | Page thumbnail (`?w=` width, clamped). PDFs and images; images have only page 1. |
+| GET | `/patterns/{id}/cover.webp` | Cover image (§5.6), or the placeholder. |
+| GET | `/projector`, `/projector/...` | Static local Pattern Projector build (§9). |
+| POST | `/files/{id}/stitched` | Stitched PDF exported from Pattern Projector; `mode` = `replace` or `add` (§9.3). |
 | GET | `/static/...` | CSS, JS, images and vendored libraries. |
-| GET | `/suggest/{vocab}` | Autocomplete for designer, tag kinds, size systems, measurement types. |
-| POST | `/size-systems` | Create a custom size system inline from the pattern form (JSON). |
+| GET | `/suggest/{vocab}` | Autocomplete for tag kinds and size systems. |
+| POST | `/sizes` | Create a custom size system with its sizes inline from the pattern form (JSON). |
 | GET | `/about` | Version, offline statement, third-party licenses. |
-| GET | `/settings/lists/{vocab}` | Vocabulary management; `vocab` is `garment_type`, `audience`, `general`, `size_system` or `measurement_type`. |
-| POST | `/settings/lists/{vocab}` | Create entry. |
-| POST | `/settings/lists/{vocab}/{id}` | `action` = `rename`, `reset_name`, `hide`, `show`, `up` or `down`. |
-| POST | `/settings/lists/{vocab}/{id}/merge` | Merge into another entry. |
-| POST | `/settings/lists/{vocab}/{id}/delete` | Delete entry. |
 | GET | `/settings`, `/settings/lists` | Redirect to the first list. |
-| GET | `/settings/lists/{vocab}/{id}` | Sizes of a size system; for other vocabularies redirects to the entry in its list. |
-| POST | `/settings/lists/size_system/{id}/sizes` | Add sizes (comma-separated labels). |
-| POST | `/settings/lists/size_system/{id}/sizes/{size_id}` | Rename or reorder a size. |
-| POST | `/settings/lists/size_system/{id}/sizes/{size_id}/delete` | Delete a size. |
-| GET | `/i18n/{locale}.json` | Client-side message catalog for Alpine components (§9). |
-| POST | `/lang` | Language switcher: stores the chosen locale in the `rw_lang` cookie, redirects to `next`. |
+| GET | `/settings/lists/{kind}` | Tag management; `kind` is `garment_type`, `audience`, `fabric` or `general`. |
+| POST | `/settings/lists/{kind}` | Create a tag. |
+| POST | `/settings/lists/{kind}/{id}` | `action` = `rename`, `color`, `hide`, `show`, `up` or `down`. |
+| POST | `/settings/lists/{kind}/{id}/merge` | Merge into another tag. |
+| POST | `/settings/lists/{kind}/{id}/delete` | Delete a tag. |
+| GET | `/settings/sizes` | Size systems and their sizes. |
+| POST | `/settings/sizes` | Add sizes (`kind` + comma-separated labels); a new `kind` creates a system. |
+| POST | `/settings/sizes/system` | For the system given by `kind`: `action` = `rename` or `color`. |
+| POST | `/settings/sizes/{id}` | `action` = `rename`, `color`, `hide`, `show`, `up` or `down`. |
+| POST | `/settings/sizes/{id}/delete` | Delete a size. |
 
 Mutating requests are POST-only. Because there is no authentication, the server checks the
 `Origin`/`Host` headers on POST to block cross-site requests from other websites the user visits
 (CSRF/DNS-rebinding protection), and only accepts `Host` values matching configured or local addresses.
 
-## 8. Pattern Projector integration
+## 9. Pattern Projector integration
 
 [Pattern Projector](https://www.patternprojector.com) is an open-source web app
-(github.com/Pattern-Projector/pattern-projector) that displays a PDF calibrated to a projector. Robe
-Ward bundles a local build so projection works with no internet access.
+(github.com/Pattern-Projector/pattern-projector, MIT license) that displays a PDF calibrated to a
+projector. It can also **stitch** a multipage PDF (e.g. a tiled A4 pattern) into one large sheet and
+export the result as a PDF. Robe Ward bundles a patched local build so projection works with no
+internet access and stitched PDFs flow back into the library.
 
-- **Build:** a script `scripts/build_projector.py` clones a pinned tag of the upstream repo, builds a
-  static export, and copies it into `robeward/static/projector/`. The build output ships with the
-  release (or is built once on install), so running the app never needs Node or the network.
-  The build output is not committed to the repository; the user runs the script once.
-- **Not built:** if `static/projector/` is missing, "Project" shows a dialog explaining how to run
-  `scripts/build_projector.py` instead of opening the projector; the Download/Copy path actions
-  still work.
-- **Serving:** mounted at `/projector/` on the Robe Ward origin (the build sets the upstream base
-  path accordingly), so it stays a stable, same-machine origin.
-  Upstream (Next.js 13, next-intl) builds as a static export with
-  `basePath: "/projector"` after small build-time patches (the next-intl middleware is replaced by
-  `generateStaticParams`, the service worker and web manifest are dropped). Robe Ward redirects locale-less projector URLs
-  (`/projector/`, `/projector/calibrate`) to the upstream locale closest to the request's, and
-  "Project" opens `/projector/<locale>/calibrate`. `/projector/` responses have their own CSP:
-  Next.js emits inline scripts, which are allowed by their per-page SHA-256 hashes (computed when
-  served), plus inline styles; everything else stays `'self'` and frames are blocked.
-- **Manual loading (v1):** upstream can't receive a file from another page, so there is no automatic
-  hand-off. "Project" on a file:
-  1. opens the local Pattern Projector in a new tab;
-  2. shows a dialog on the Robe Ward page with the file's name and role, a **Download** button (the
-     way to get the file on a tablet), and the file's full path on the server machine with a **Copy
-     path** button (for when the browser runs on the same computer);
-  3. the user picks the file with Pattern Projector's own file picker.
-- **Future:** automatic hand-off, e.g. via an upstream contribution that loads a PDF from a URL
-  parameter, or a small build-time patch. Not in v1.
-- **Language:** if upstream is localized, pass the current Robe Ward locale through (URL or its own
-  setting) where supported.
-- **Offline audit:** the build script fails if the export references external hosts (scan for
-  `http(s)://` in emitted HTML/JS/CSS, allowlisting license/comment text), and upstream analytics or
-  telemetry must be disabled or patched out.
-  The script removes Google Analytics, the Buy Me a Coffee widget and YouTube embeds, builds with
-  Next.js telemetry off, and allowlists only hosts that appear as plain links or namespace strings;
-  any external URL in a resource position (`src=`, `<link href=`, CSS `url()`) fails the audit.
-  It needs git and Node.js ≥ 18 (upstream's vendored Yarn release is run with `node`).
-- Projector calibration data is stored by Pattern Projector itself in the browser's local storage,
-  which is per-origin; keep the Robe Ward origin (host + port) stable so calibration is not lost.
-- Respect the upstream license; keep its LICENSE file and attribution in the build output and the
-  app's About page.
+### 9.1 Build
 
-## 9. Localization
+- `scripts/build_projector.py` checks out a pinned upstream commit, applies the patches from
+  `projector/patches/` and builds a static export into `robeward/static/projector/` (or
+  `projector_dir`). The build output is not in the repository. Node.js is needed only to run the
+  build, never at runtime.
+- Upstream's main branch is frozen (the author is working on a rewrite), so the patches target a
+  stable codebase but get no upstream fixes.
+- The About page lists Pattern Projector and its license.
 
-Localization is built in from the first commit; v1 ships only `en`, but adding a language must
-require only a new catalog (and, optionally, translated vocabulary names), with no code changes.
+### 9.2 Patches
 
-### 9.1 UI strings
+1. **Czech only.** The locale is fixed to `cs` (upstream ships a Czech translation). The language
+   switcher and the locale middleware are removed and only the Czech messages are bundled. Text
+   added by the patches is written in Czech directly, without translation entries.
+2. **Static hosting under `/projector`.** Static export with base path `/projector`; Robe Ward serves
+   it as static files.
+3. **Loading from Robe Ward.** `/projector/cs/calibrate?file=<file_id>` fetches
+   `/files/<file_id>/raw` from the same origin and opens it as if it had been picked with "Open
+   File". The parameter is a numeric file id, not a URL, so the page can't be made to fetch
+   anything else.
+4. **Exporting back to Robe Ward.** When the file came from Robe Ward, the export of a stitched PDF
+   offers three choices:
+   - **Nahradit původní** (default): replaces the original file in Robe Ward;
+   - **Přidat jako nový soubor**: adds the stitched PDF to the same pattern as a new file;
+   - **Jen stáhnout**: downloads it, as upstream does.
 
-- All user-facing strings go through gettext: `_()` / `ngettext()` in Python, `{% trans %}` /
-  `{{ _('…') }}` in Jinja2 (`jinja2.ext.i18n`, `newstyle_gettext = True` for safe `%`-formatting).
-- Catalogs: `robeward/locales/<locale>/LC_MESSAGES/messages.po`, compiled `.mo` built at package
-  time. Workflow via Babel: `pybabel extract` (config in `babel.cfg` covering `.py`, `.html`, and
-  the vocabulary module), `pybabel update`, `pybabel compile`. The `robeward i18n` CLI subcommand wraps these.
-- No string concatenation to build sentences; use placeholders (`_('%(count)s patterns', count=n)`
-  via `ngettext`) so translators can reorder words and handle plurals (e.g. Czech has three plural forms).
-- Translator comments (`# Translators: …`) on ambiguous short strings like "Print" (the file role)
-  vs "Print" (the verb). Use `pgettext` contexts where the same English word has different meanings.
-- Alpine components get their strings from `/i18n/{locale}.json`, generated from the same catalog
-  (messages marked with a `js` context or listed in `robeward/i18n_js.py`), inlined into the page as
-  `<script type="application/json">` to avoid an extra request. A tiny `t(key, params)` helper does
-  interpolation and plural selection (plural rules from Babel, exported with the catalog).
-- Server-side validation messages and flash messages are translated at render time, not stored.
-- A CI/test check fails if `pybabel extract` finds strings missing from the `en` catalog or if any
-  template contains untranslated literal text outside `trans` blocks (a simple linter over templates
-  with an allowlist for symbols like ★ and numbers).
+   The first two send the PDF to `POST /files/<file_id>/stitched` and show the result. Files opened
+   with "Open File" keep upstream's download-only export.
+5. **Zero egress.** Anything that would contact the internet (analytics, remote fonts, update
+   checks) is removed; the no-egress checks (§12) cover the bundled build.
 
-### 9.2 Locale selection
+### 9.3 Saving a stitched PDF
 
-- `language = "auto"`: negotiate per request from `Accept-Language` against available locales
-  (Babel `negotiate_locale`), falling back to `en`. Different devices on the LAN may therefore see
-  different languages.
-- `language = "<code>"`: force that locale for everyone.
-- A language switcher appears in the footer once more than one locale is available; the choice is
-  stored in a cookie and wins over `Accept-Language`.
-- `<html lang="…">` reflects the active locale. Layout uses CSS logical properties
-  (`margin-inline-start`, etc.) so a future right-to-left language needs only `dir="rtl"`.
+`POST /files/{id}/stitched` takes the PDF (multipart) and `mode`:
 
-### 9.3 Formatting
-
-- Numbers, dates and currency are formatted with Babel for the active locale
-  (`format_decimal`, `format_date`, `format_currency`) via Jinja filters (`|num`, `|date`, `|money`).
-- Numeric inputs accept the locale's decimal separator (`92,5` and `92.5` both parse in a
-  comma-decimal locale); parsing happens server-side with Babel's `parse_decimal`. Inputs use
-  `inputmode="decimal"` rather than `type="number"` to avoid browser-specific locale behavior.
-- Units are always SI and are rendered by a `|si` filter, e.g. `value_cm|si("cm")` → "92,5 cm"
-  with a locale-appropriate non-breaking space.
-- Sorting text (names, designers, vocabulary entries) uses a locale-aware key in Python (casefold +
-  diacritic-insensitive), not SQLite `NOCASE`, which is ASCII-only. A custom SQLite collation
-  registered on the connection provides the same ordering for `ORDER BY`.
-
-### 9.4 Data
-
-- Built-in vocabulary entries (garment types, audiences, size systems, measurement types) and file
-  roles are translated through the catalog (§5.1). User-created entries and all pattern content
-  (names, notes, …) are user data and are never translated.
-- Search: the FTS index stores tag display names in the index language (§5.3). Additionally, the
-  search query is matched against built-in vocabulary names in *all* available locales, and matching
-  slugs are added to the query, so "šaty" finds dresses even when the index language is English.
-- Filenames, slugs and database values never depend on the UI language.
+- The upload is validated like any other (`%PDF-`, opens in `pypdfium2`, `max_upload_mb`) and is
+  subject to the usual `Origin`/`Host` checks. Files of a pattern in the trash are rejected (404).
+- **`replace`:** the new content is written to the file's `stored_path` atomically (temp file,
+  `fsync`, rename) under the same file id, so kind and label are kept. `sha256`,
+  `size_bytes`, `page_count` and the page dimensions are recalculated; the file's thumbnail cache is
+  deleted. The original content is gone.
+- **`add`:** a new `pattern` file is added to the same pattern, with the label "Sešito" and the
+  original filename with a "-sesito" suffix.
+- Both modes update the pattern's `updated_at`, so an Edit form opened earlier reports a conflict
+  instead of overwriting the file list.
 
 ## 10. Privacy & security
 
-- No outbound network requests at runtime. All JS/CSS/fonts are vendored. Source URLs are rendered
-  as plain links with `rel="noreferrer noopener"`; following them is the user's explicit action.
-- A test asserts that rendered pages contain no external `src`/`href` resources (other than user
-  source links), and the dependency list contains no telemetry.
-- Uploaded files: only PDFs accepted (magic bytes `%PDF-` plus successful `pypdfium2` open); max size
-  configurable (default 500 MB). Cover uploads: JPEG/PNG/WebP, decoded and re-encoded by Pillow.
+- No outbound network requests at runtime. All JS/CSS/fonts are vendored. Links in notes are
+  rendered as plain links with `rel="noreferrer noopener"`; following them is the user's explicit
+  action.
+- A test asserts that rendered pages contain no external `src`/`href` resources (other than links
+  in user notes), and the dependency list contains no telemetry.
+- Uploaded files: PDFs (magic bytes `%PDF-` plus successful `pypdfium2` open), JPEG/PNG/WebP images
+  (successfully decoded by Pillow), text files (§5.4) and archives (§6.4.3). Max size configurable
+  (default 500 MB).
+- Archives: entry names are only used to derive a sanitized base filename, never as paths, so
+  entries like `../x` or absolute paths can't escape the staging area. Symlinks, hard links and
+  device entries are skipped. The unpacked size is checked while unpacking, so an archive that
+  expands far beyond its size (a "zip bomb") is stopped at the limit.
+- Covers are always re-encoded by Pillow. Files are served with their content type (text as
+  `text/plain` with the detected charset) and `X-Content-Type-Options: nosniff`.
 - All stored paths are generated by the app; user-supplied filenames are sanitized and never used to
   build paths outside `library/`.
-- Notes markdown is rendered with HTML escaped; templates autoescape.
+- Markdown (notes, fabric notes and `.md` files) is rendered with HTML escaped; templates autoescape.
 - Content-Security-Policy: `default-src 'self'`; use the CSP-compatible build of Alpine to avoid
   `'unsafe-eval'`.
 
@@ -600,115 +861,49 @@ require only a new catalog (and, optionally, translated vocabulary names), with 
 - **Backups:** not a v1 feature. The README documents that stopping the app and copying `<data_dir>`
   is a complete backup, or using `sqlite3 .backup` for the DB while running (WAL mode).
 - **Integrity check:** `robeward check` reports DB rows whose files are missing, files in `library/`
-  with no DB row, and chart rows for sizes the pattern no longer has, with an option to fix them.
-  It also reports uploaded covers missing on disk and thumbnail cache directories of deleted files.
-  `--fix` deletes the rows of missing files and stale chart rows, removes orphaned files and
-  directories (only inside the data directory; symlinks are removed, never followed) and switches
-  patterns with a missing uploaded cover back to the automatic cover. It is non-interactive, prints
-  every action, and should be run while the server is stopped. Exit status 1 = problems found.
+  with no DB row, and thumbnail cache directories of deleted files. `--fix` deletes the rows of
+  missing files and removes orphaned files and directories (only inside the data directory; symlinks
+  are removed, never followed). It is non-interactive, prints every action, and should be run while
+  the server is stopped. Exit status 1 = problems found.
 - **Thumbnails:** rendered lazily, cached; `robeward thumbs` prints the cache size and
   `robeward thumbs --rebuild` clears the cache and renders the thumbnails the UI uses (every page at
-  160 and 320 px for the preview strip, page 1 at 640 px for automatic covers).
+  160 and 320 px for the preview strip, covers at 640 px for the library cards).
 - **Search index:** `robeward reindex` rebuilds the FTS table.
-- **Logging:** to stdout and a rotating file in `<data_dir>/logs/`. Log messages are in English
-  (not localized).
+- **Logging:** to stdout and a rotating file in `<data_dir>/logs/`. Log messages are in English.
 - **Windows:** paths via `pathlib`; avoid filenames illegal on Windows; long-path safe names (truncate
   sanitized filenames to 80 characters).
 
-## 12. Project layout
+## 12. Testing
 
-```
-robe-ward/
-  pyproject.toml
-  babel.cfg
-  README.md
-  SPEC.md
-  CLAUDE.md              # working notes for contributors/agents
-  robeward/
-    __main__.py          # CLI: serve, i18n; registers the commands in cli_extra.py
-    cli_extra.py         # CLI: import, check, thumbs, reindex
-    config.py            # config.toml loading, derived paths
-    db.py                # connection, migrations, custom collation
-    migrations/0001_init.sql ...
-    seeds.py             # built-in vocabularies and size systems (by slug)
-    vocab.py             # translatable names of built-ins and file roles (gettext msgids)
-    models/              # domain layer
-      common.py          #   timestamps, errors, name matching, file-aware write transaction
-      patterns.py        #   create/update/read, favorite, trash/restore/purge
-      editor.py          #   saving a pattern with tags, files, sizes, chart and cover at once
-      files.py           #   staged uploads, adding/removing files, roles, order
-      covers.py          #   automatic and uploaded covers
-      tags.py            #   tags of the three kinds
-      vocab_admin.py     #   Settings → Lists operations (rename, hide, merge, delete, reorder)
-    library.py           # library query: filters, sorting, paging
-    search.py            # FTS sync, query building, multi-locale vocab matching
-    sizes.py             # size systems, ranges, size chart, measurement-fit query
-    storage.py           # library paths, staging, atomic copy, hashing
-    pdf.py               # inspect, render pages, paper-size naming
-    thumbs.py            # thumbnail cache (render on demand, rebuild)
-    importer.py          # role heuristics + bulk-import grouping (shared by UI and CLI)
-    bulk_import.py       # committing reviewed import rows; CLI import flow
-    integrity.py         # `robeward check`
-    maintenance.py       # startup housekeeping (staging cleanup, trash retention)
-    projector.py         # locating the Pattern Projector build, locales, CSP hashes
-    i18n.py              # locale negotiation, Babel filters, pseudo-locale, JS catalog export
-    i18n_js.py           # message ids used by Alpine components
-    i18n_check.py        # catalog completeness check
-    locales/messages.pot, locales/en/LC_MESSAGES/messages.po
-    web/
-      app.py             # FastAPI app, middleware (Host/Origin check, CSP, locale)
-      deps.py            # FastAPI dependencies (DB connection, config)
-      render.py          # Jinja environment, render() helper
-      template_helpers.py# Jinja globals and filters
-      flash.py           # one-shot flash messages (cookie)
-      pattern_form.py    # add/edit form parsing and validation
-      routes/            # core, library, patterns, files, preview, suggest, trash,
-                         # settings, imports, projector
-      templates/         # base.html, library.html, patterns/, files/, settings/, partials/ ...
-    static/
-      css/               # app.css + per-page stylesheets
-      js/                # Alpine components, RW.t() helper
-      img/
-      vendor/            # htmx, alpine (CSP build), pdfjs
-      projector/         # built Pattern Projector (not in the repository)
-  scripts/build_projector.py
-  tests/
-```
-
-## 13. Testing
-
-- Unit tests: role heuristics, grouping, filename sanitization, FTS queries, migrations, size-range
-  expansion, measurement-fit query (tolerance edges, multiple measurements, missing charts), paper-size
-  naming, locale-aware decimal parsing.
-- Integration tests with FastAPI's `TestClient` against a temp data dir: add/edit/delete/restore/purge,
-  bulk import, duplicate detection, range requests, concurrency conflict on edit, vocabulary
-  merge/delete with references.
-- i18n tests: catalog completeness, template literal-text linter, and a **pseudo-locale** (`en_XA`,
-  generated automatically, e.g. "Pättèrñ ńàmé [!!!]") used in a test run to catch untranslated strings
-  and layout assumptions; pseudo-locale and decimal-comma formatting are checked on key pages.
-- Fixture PDFs generated in tests (A4, Letter, A0, multi-page).
+- Unit tests: grouping (tree, guessed modes, overrides), kind and cover suggestion, archive
+  unpacking (nesting, limits, unsafe entry names, CP852 names), filename sanitization, FTS queries,
+  migrations, size-range expansion, paper-size naming, cover generation (from image, PDF, existing
+  file), text decoding.
+- Integration tests with FastAPI's `TestClient` against a temp data dir: add/edit/delete/restore/
+  purge, bulk import (including retried and repeated commits), duplicate detection, range requests,
+  concurrency conflict on edit and on quick notes, tag merge/delete with references, size
+  rename/delete, saving a stitched PDF (replace and add), replacing a file, one cover per pattern,
+  preview of each file type, multi-select actions, ZIP download.
+- Fixture files generated in tests (PDFs: A4, Letter, A0, multi-page; JPEG/PNG/WebP images; UTF-8
+  and Windows-1250 text).
 - No-egress test: rendered pages contain no external resources; optionally run the test suite with
   sockets to non-loopback addresses blocked.
 
-## 14. Milestones
+## 13. Milestones
 
 1. **Skeleton:** config, DB + migrations + seeds, storage, `serve`, base layout with vendored
-   htmx/Alpine, **i18n plumbing** (Babel, Jinja ext, filters, locale negotiation, pseudo-locale, JS catalog).
-2. **Core CRUD:** add (single), detail, edit with garment types/audiences/tags, files with roles,
-   open/download PDF.
-3. **Sizes:** size systems, size picker, size chart, size summary on cards.
-4. **Library:** grid, covers (auto + upload), search (FTS), filters including size and
-   "fits my measurements", sort, favorites.
-5. **Preview:** thumbnails, pdf.js viewer.
-6. **Vocabulary management** and **trash**.
+   htmx/Alpine.
+2. **Core CRUD:** add (single), detail, edit with garment types/audiences/tags and colors, files
+   with kinds, replacing files, open/download, ZIP download, quick notes.
+3. **Sizes:** size systems, size picker, size summary on cards.
+4. **Library:** grid, covers, search (FTS), filters including size, sort, favorites, multi-select.
+5. **Preview:** thumbnails, pdf.js viewer, image and text preview.
+6. **List management** and **trash**.
 7. **Bulk import:** UI review table and CLI.
-8. **Pattern Projector:** build script, local hosting, "Project" dialog, offline audit.
-9. **Polish:** tablet layout, `check`/`thumbs`/`reindex` commands, no-egress and i18n tests,
-   README.
+8. **Pattern Projector:** build script with the patches, local hosting, hand-off, saving stitched
+   PDFs back, offline audit.
+9. **Polish:** tablet layout, `check`/`thumbs`/`reindex` commands, no-egress, README.
 
-## 15. Decisions & future work
+## 14. Open items (TODO)
 
-- Size charts hold **body measurements only**; finished-garment measurements aren't planned.
-- The seeded size systems, garment types, audiences and measurement types are the v1 starting set;
-  they can be changed in later migrations (by slug) or by the user via Settings → Lists.
-- Future versions: automatic PDF hand-off to Pattern Projector, backup/export, further languages.
+- **Layout of the app:** how are the elements distributed and how do they work; a wireframe demo

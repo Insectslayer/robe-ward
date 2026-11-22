@@ -1,6 +1,8 @@
 # Robe Ward — working notes
 
 The design spec is `SPEC.md`; it is the source of truth for features and the data model.
+The schema diagram is `docs/schema.drawio`; keep it and `SPEC.md` §5 in sync. The user edits the
+diagram in draw.io too: edit the file in place (never regenerate it) and check it for changes first.
 
 ## Environment
 
@@ -17,7 +19,8 @@ The design spec is `SPEC.md`; it is the source of truth for features and the dat
   lives in `robeward/static/vendor/`. Don't add dependencies that phone home.
 - **Database:** stdlib `sqlite3` via `robeward.db.connect()` (autocommit mode). Wrap writes in
   `with transaction(conn):`. Schema changes = new numbered file in `robeward/migrations/`
-  (never edit an applied migration). Sort user-visible text with `COLLATE LOCALE`.
+  (never edit an applied migration). Sort user-visible text with a Czech-aware collation
+  (`ch` after `h`, diacritics in Czech order), not plain `NOCASE`.
   Timestamps are ISO-8601 UTC text (`datetime.now(UTC).isoformat(timespec="seconds")`).
 - **Units:** SI only; the unit is part of the column/field name (`_cm`, `_m`, `_mm`).
 - **Routes:** one module per area in `robeward/web/routes/`, each exposing `router`; register
@@ -26,22 +29,17 @@ The design spec is `SPEC.md`; it is the source of truth for features and the dat
   (`templates/partials/…`) when `is_htmx(request)`, otherwise the full page.
   Mutations are POST only (forms post back; use 303 redirects after success; on htmx
   requests use `HX-Redirect`/`HX-Location` headers or swap a partial).
-- **Templates:** every user-visible string goes through `{{ _("…") }}`, `{% trans %}`,
-  `ngettext`/`pgettext`. Use placeholders, never concatenate sentences. Format numbers
-  and dates with the filters `|num`, `|date`, `|datetime`, `|money(currency)`,
-  `|si("cm")`, `|filesize`. Vocabulary rows: `row|vocab_name("garment_type")`; file roles:
-  `role|file_role`.
-- **Python strings:** `from robeward.i18n import _, ngettext, pgettext, N_, NP_, NN_`.
-  Mark strings at import time with `N_`, translate at render time.
+- **Language:** the app is Czech only, with no translation layer. Write user-visible text in
+  Czech directly in templates, Python and JS (no gettext, no message catalogs). Get Czech plural
+  forms right (1 vzor, 2–4 vzory, 5+ vzorů). Log messages and code comments are in English.
+- **Templates:** format numbers and dates in Czech style (decimal comma, `22. 11. 2026`) with the
+  filters `|num`, `|date`, `|datetime`, `|si("cm")`, `|filesize`. File kinds: `kind|file_kind`.
+  Tag and size colors are CSS classes `.color--<slug>` (see `SPEC.md` §5.1).
 - **JS / Alpine:** Alpine is the **CSP build** — no inline JS expressions beyond what the
   CSP build supports; put logic in components registered with
   `RW.component("name", () => ({...}))` in a file under `robeward/static/js/`, loaded in
-  the page's `{% block scripts %}` (before Alpine). JS strings: `RW.t(msgid, params)`,
-  `RW.tn(singular, n, params)`; every JS msgid must be listed in `robeward/i18n_js.py`.
-  No inline `<script>` or `style=""` attributes (CSP blocks them); use classes in
-  `static/css/app.css`. htmx `hx-on` attributes are not allowed (they use eval).
-- **After changing user-visible strings:** run `.venv/bin/robeward i18n update` and commit
-  the updated `robeward/locales/` files; `tests/test_skeleton.py::test_catalog_complete`
-  fails otherwise.
+  the page's `{% block scripts %}` (before Alpine). No inline `<script>` or `style=""`
+  attributes (CSP blocks them); use classes in `static/css/app.css`. htmx `hx-on` attributes are not allowed (they use eval).
 - **Tests:** fixtures in `tests/conftest.py` (`config`, `conn`, `app`, `client`); generate
-  fixture PDFs in tests (see `tests/pdfs.py` once it exists), don't commit binary PDFs.
+  fixture PDFs and images in tests (see `tests/pdfs.py` once it exists), don't commit binary
+  fixtures.
