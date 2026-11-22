@@ -1,0 +1,71 @@
+/* Robe Ward – Markdown editor (macros/editor.html, js/editor.js, vendor/editor.min.js).
+   Wireframe level like app.css, whose .editor / .editor-bar rules this builds on. Milkdown has no
+   theme of its own; the ProseMirror essentials it needs are at the bottom. */
+
+[x-cloak] { display: none !important; }
+
+/* --- bar: toolbar + mode switch --------------------------------------------------------------- */
+.md-editor .editor-bar { align-items: center; gap: .25rem; }
+.md-editor .editor-tools { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
+.md-editor .editor-btn {
+  min-width: 2.5rem; min-height: 2.5rem; justify-content: center; padding: .25rem .55rem;
+  font-size: .95rem; touch-action: manipulation;
+}
+.md-editor .editor-btn.mono { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: .85rem; }
+.md-editor .editor-sep { width: 1px; align-self: stretch; margin: .2rem .15rem; background: var(--line); }
+.md-editor .editor-bar button[aria-pressed="true"]:hover { background: #444; }
+.md-editor textarea { display: block; font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: .9rem; }
+.md-editor:focus-within { outline: 2px solid #b9b9b9; outline-offset: 0; }
+
+/* --- rich surface ----------------------------------------------------------------------------- */
+.editor-rich { min-height: 9rem; cursor: text; background: #fff; }
+.editor-rich .milkdown, .editor-rich .editor-surface { min-height: inherit; }
+.editor-surface { padding: .6rem .7rem; outline: none; overflow-wrap: break-word; }
+.editor-surface > :first-child { margin-top: 0; }
+.editor-surface > :last-child { margin-bottom: 0; }
+.editor-surface p { margin: 0 0 .6rem; }
+.editor-surface h1, .editor-surface h2, .editor-surface h3,
+.editor-surface h4, .editor-surface h5, .editor-surface h6 { font-size: 1rem; margin: .9rem 0 .4rem; }
+.editor-surface h1 { font-size: 1.25rem; }
+.editor-surface h2 { font-size: 1.1rem; }
+.editor-surface ul, .editor-surface ol { margin: 0 0 .6rem; padding-left: 1.6rem; }
+.editor-surface li > p { margin: 0 0 .2rem; }
+.editor-surface blockquote { margin: 0 0 .6rem; padding: .1rem 0 .1rem .8rem; border-left: 3px solid var(--line-strong); color: #444; }
+.editor-surface code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: .88em; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 0 .2em; }
+.editor-surface pre { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .5rem .6rem; overflow-x: auto; margin: 0 0 .6rem; }
+.editor-surface pre code { background: none; border: 0; padding: 0; font-size: .88rem; }
+.editor-surface hr { border: 0; border-top: 2px solid var(--line); margin: .9rem 0; }
+.editor-surface a { color: #1b4486; text-decoration: underline; cursor: text; }
+.editor-surface table { margin: 0 0 .6rem; }
+.editor-surface td, .editor-surface th { border: 1px solid var(--line); }
+.editor-surface .editor-image { color: var(--muted); font-style: italic; }
+
+/* Task list items: the box is drawn here; clicking it (the left padding) toggles the item. */
+.editor-surface li[data-item-type="task"] { list-style: none; position: relative; padding-left: 1.7rem; margin-left: -1.6rem; }
+.editor-surface li[data-item-type="task"]::before {
+  content: ""; position: absolute; left: .15rem; top: .2rem; width: 1.05rem; height: 1.05rem;
+  border: 1.5px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
+}
+.editor-surface li[data-item-type="task"][data-checked="true"]::before { background: var(--accent); border-color: var(--accent); }
+.editor-surface li[data-item-type="task"][data-checked="true"]::after {
+  content: ""; position: absolute; left: .5rem; top: .32rem; width: .3rem; height: .6rem;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none;
+}
+.editor-surface li[data-item-type="task"][data-checked="true"] > p { color: var(--muted); text-decoration: line-through; }
+
+/* --- ProseMirror essentials (from prosemirror-view/style/prosemirror.css) ---------------------- */
+.ProseMirror { position: relative; word-wrap: break-word; white-space: pre-wrap; white-space: break-spaces;
+  -webkit-font-variant-ligatures: none; font-variant-ligatures: none; font-feature-settings: "liga" 0; }
+.ProseMirror pre { white-space: pre-wrap; }
+.ProseMirror li { position: relative; }
+.ProseMirror-hideselection *::selection { background: transparent; }
+.ProseMirror-hideselection *::-moz-selection { background: transparent; }
+.ProseMirror-hideselection { caret-color: transparent; }
+.ProseMirror [draggable][contenteditable=false] { user-select: text; }
+.ProseMirror-selectednode { outline: 2px solid #8cf; }
+li.ProseMirror-selectednode { outline: none; }
+li.ProseMirror-selectednode:after { content: ""; position: absolute; left: -32px; right: -2px; top: -2px; bottom: -2px; border: 2px solid #8cf; pointer-events: none; }
+img.ProseMirror-separator { display: inline !important; border: none !important; margin: 0 !important; }
+.ProseMirror .tableWrapper { overflow-x: auto; }
+.ProseMirror .column-resize-handle { display: none; }
+.ProseMirror .selectedCell { background: #e0ebfd; }
