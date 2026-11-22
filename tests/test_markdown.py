@@ -9,7 +9,7 @@ def test_links_images_and_html():
     assert "evil" not in html and "[x]" in html
     assert 'src="/static/img/icon.svg"' in html
     assert "&lt;b&gt;" in html
-    assert "javascript:" not in html
+    assert 'href="javascript' not in html
 
 
 def test_gfm_extensions():

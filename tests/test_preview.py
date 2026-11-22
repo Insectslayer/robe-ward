@@ -2,8 +2,6 @@
 
 import re
 
-import pytest
-
 from robeward.models import files as files_model
 from tests import pdfs
 from tests.helpers import create_pattern
@@ -95,10 +93,6 @@ def test_markdown_preview(client, conn, config):
     assert re.search(r'preview\?source=1" aria-current="true">Zdrojový', raw)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=TypeError,
-    reason="robeward/markdown.py: the link_open/image render rules lack the renderer (self) "
-           "argument markdown-it-py passes, so any link or image raises TypeError")
 def test_markdown_preview_links_and_external_images(client, conn, config):
     source = ("![foto](https://example.com/x.jpg) ![místní](/static/img/icon.svg)\n\n"
               "[web](https://example.com/strih)\n")
