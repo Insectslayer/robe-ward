@@ -1,3 +1,0 @@
-{# Number of active filter groups on the "Filters" button (narrow screens); swapped
-   out-of-band with every results update. #}
-<span id="lib-filter-count" class="badge lib-filter-count{% if not filters.active_count %} is-empty{% endif %}"{% if oob %} hx-swap-oob="true"{% endif %}>{{ filters.active_count|num }}</span>
