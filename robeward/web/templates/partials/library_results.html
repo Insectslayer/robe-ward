@@ -1,0 +1,28 @@
+{#
+  Library results: the htmx target for search, filters and sort. Carries the current query for
+  the bulk form ("Vybrat vše") and the total for the Alpine component.
+#}
+<input type="hidden" name="query" value="{{ f.query() }}" form="bulk">
+<div id="results-meta" class="results-head" data-total="{{ total }}">
+  {% if not library_empty and total %}
+  <span class="muted">{{ plural(total, 'střih', 'střihy', 'střihů') }}</span>
+  {% endif %}
+</div>
+
+{% if library_empty %}
+<div class="empty">
+  <p>Knihovna je zatím prázdná.</p>
+  <p><a class="button primary" href="/patterns/new">Přidat střih</a>
+     <a class="button" href="/import">Hromadný import</a></p>
+  <p class="wf-note">Hromadný import převezme celou složku nebo archiv se střihy.</p>
+</div>
+{% elif not total %}
+<div class="empty">
+  <p>Hledání ani filtrům neodpovídá žádný střih.</p>
+  <p><a class="button" href="/">Zrušit hledání a filtry</a></p>
+</div>
+{% else %}
+<div class="grid" id="grid">
+  {% include "partials/library_page.html" %}
+</div>
+{% endif %}

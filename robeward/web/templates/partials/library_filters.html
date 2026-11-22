@@ -1,0 +1,69 @@
+{#
+  Library filter sidebar (SPEC §6.1). The form submits by GET to "/" (works without JS); with
+  htmx every change reloads only #results and the server pushes the canonical URL.
+#}
+<form id="filters" method="get" action="/" class="panel grey stack"
+      hx-get="/" hx-target="#results" hx-trigger="change, submit" hx-sync="this:replace">
+  <div class="toolbar">
+    <h2 class="filters-title">Filtry</h2>
+    <a class="right small" href="/">Zrušit filtry</a>
+  </div>
+
+  <fieldset class="facet">
+    <legend>Stav</legend>
+    <label class="check"><input type="radio" name="made" value="" {% if not f.made %}checked{% endif %}> Vše</label>
+    <label class="check"><input type="radio" name="made" value="1" {% if f.made == '1' %}checked{% endif %}> Ušité ✓</label>
+    <label class="check"><input type="radio" name="made" value="0" {% if f.made == '0' %}checked{% endif %}> Neušité</label>
+    <div><label class="check"><input type="checkbox" name="fav" value="1" {% if f.fav %}checked{% endif %}> Jen oblíbené ★</label></div>
+  </fieldset>
+
+  {% for facet in facets %}
+  {% if facet.entries %}
+  <fieldset class="facet">
+    <legend>{{ facet.label }}
+      <span class="muted small">{{ '(všechny zároveň)' if facet.param == 'tag' else '(kterýkoli)' }}</span>
+    </legend>
+    <div class="facet-list">
+      {% for t in facet.entries %}
+      <label class="check facet-entry">
+        <input type="checkbox" name="{{ facet.param }}" value="{{ t.id }}" {% if t.checked %}checked{% endif %}>
+        <span class="chip{% if t.color %} color--{{ t.color }}{% endif %}">{{ t.name }}</span>
+        <span class="muted small">{{ t.n }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endif %}
+  {% endfor %}
+
+  {% if size_systems %}
+  <fieldset class="facet">
+    <legend>Velikost <span class="muted small">(kterákoli)</span></legend>
+    <select name="sys" aria-label="Soustava velikostí" @change="sysChanged">
+      <option value="">— vyberte soustavu —</option>
+      {% for s in size_systems %}
+      <option value="{{ s.kind }}" {% if s.kind == f.sys %}selected{% endif %}>{{ s.kind }}</option>
+      {% endfor %}
+    </select>
+    {% for s in size_systems %}
+    <div class="facet-list size-list" data-sys="{{ s.kind }}" x-show="sys === $el.dataset.sys">
+      <div class="muted small">{{ s.kind }}:</div>
+      {% for size in s.sizes %}
+      <label class="check facet-entry">
+        <input type="checkbox" name="size" value="{{ size.id }}" {% if size.checked %}checked{% endif %}>
+        <span class="chip{% if size.color %} color--{{ size.color }}{% endif %}">{{ size.label }}</span>
+        <span class="muted small">{{ size.n }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    <p class="wf-note">Nejdřív soustava, pak velikosti: najde střihy s kteroukoli z nich. Jen
+      soustava bez velikostí = jakákoli velikost ze soustavy.</p>
+  </fieldset>
+  {% endif %}
+
+  <noscript><button type="submit" class="primary">Filtrovat</button></noscript>
+  <p class="wf-note">V rámci jednoho filtru stačí kterákoli hodnota (NEBO), u Štítků musí platit
+    všechny (A). Filtry mezi sebou platí zároveň. Čísla = počet střihů v knihovně (bez koše),
+    nezávisle na ostatních filtrech. Skryté položky se nenabízejí.</p>
+</form>
