@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}{{ file.display_name }} – {{ pattern_name }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/preview.css?v={{ version }}">
+{% endblock %}
+{% block main_class %}main--wide{% endblock %}
+{% block content %}
+<p class="preview-back"><a href="/patterns/{{ pattern_id }}">← {{ pattern_name }}</a></p>
+
+<div class="page-head preview-head">
+  <h1>{{ file.display_name }}</h1>
+  <span class="badge">{{ file.kind|file_kind }}</span>
+  <span class="muted small">
+    {{ type_label }}
+    {% if file.is_pdf and file.page_count %} · {{ plural(file.page_count, "strana", "strany", "stran") }}{% endif %}
+    {% if file.paper_size %} · {{ file.paper_size }}{% endif %}
+    {% if image_size %} · {{ image_size[0] }} × {{ image_size[1] }} px{% endif %}
+    · {{ file.size_bytes|filesize }}
+  </span>
+  <div class="toolbar right">
+    <a class="button" href="/files/{{ file.id }}/raw" target="_blank" rel="noopener">Otevřít</a>
+    <a class="button" href="/files/{{ file.id }}/raw?download=1">Stáhnout</a>
+  </div>
+</div>
+{% if file.label and file.original_filename and file.label != file.original_filename %}
+<p class="muted small preview-original">Původní soubor: {{ file.original_filename }}</p>
+{% endif %}
+
+{% if in_trash %}
+<p class="panel grey">Tento střih je v koši. Soubory zůstávají k dispozici, dokud se koš nevysype.</p>
+{% endif %}
+
+{% if file.is_pdf %}
+<div class="preview preview--pdf" data-pdf-viewer data-src="/files/{{ file.id }}/raw" data-pages="{{ pages|length }}">
+  <nav class="strip" aria-label="Strany">
+    {% for n in pages %}
+    <a href="#strana={{ n }}" data-page="{{ n }}" title="Strana {{ n }}"{% if loop.first %} aria-current="true"{% endif %}>
+      <img src="/files/{{ file.id }}/pages/{{ n }}.webp?w={{ strip_width }}&amp;v={{ v }}"
+           srcset="/files/{{ file.id }}/pages/{{ n }}.webp?w={{ strip_width }}&amp;v={{ v }} 1x, /files/{{ file.id }}/pages/{{ n }}.webp?w={{ strip_width_2x }}&amp;v={{ v }} 2x"
+           width="{{ strip_width }}" height="{{ strip_height }}" loading="lazy" decoding="async" alt="">
+      <span>{{ n }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+  <div class="viewer">
+    <div class="toolbar viewer-bar">
+      <button type="button" data-action="prev" title="Předchozí strana (PageUp)">‹ Předchozí</button>
+      <label class="viewer-page">Strana
+        <input type="number" min="1" max="{{ pages|length }}" value="1" data-role="page-input" aria-label="Číslo strany">
+        z {{ pages|length }}</label>
+      <button type="button" data-action="next" title="Další strana (PageDown)">Další ›</button>
+      <span class="viewer-sep" aria-hidden="true"></span>
+      <button type="button" data-action="zoom-out" title="Zmenšit (−)" aria-label="Zmenšit">−</button>
+      <output data-role="zoom" class="viewer-zoom" aria-live="polite">–</output>
+      <button type="button" data-action="zoom-in" title="Zvětšit (+)" aria-label="Zvětšit">+</button>
+      <button type="button" data-action="fit-width" aria-pressed="true">Na šířku</button>
+      <button type="button" data-action="fit-page" aria-pressed="false">Celá strana</button>
+      <button type="button" data-action="actual-size" aria-pressed="false">100 %</button>
+    </div>
+    <div class="stage" data-role="stage" tabindex="0">
+      <p class="viewer-status muted" data-role="status">Načítám PDF…</p>
+    </div>
+  </div>
+</div>
+<noscript><p class="muted">Prohlížeč PDF potřebuje JavaScript. Soubor můžete <a href="/files/{{ file.id }}/raw">otevřít</a> v prohlížeči.</p></noscript>
+
+{% elif file.is_image %}
+<div class="preview preview--single" data-image-preview>
+  <div class="toolbar viewer-bar">
+    <button type="button" data-action="zoom-toggle" aria-pressed="false">Skutečná velikost (100 %)</button>
+  </div>
+  <div class="stage">
+    <img class="fit" src="/files/{{ file.id }}/raw" alt="{{ file.display_name }}" data-role="image">
+  </div>
+</div>
+
+{% elif file.is_text %}
+<div class="preview--text">
+  <div class="toolbar viewer-bar">
+    {% if is_md %}
+    <a class="button" href="/files/{{ file.id }}/preview"{% if not show_source %} aria-current="true"{% endif %}>Formátovaný text</a>
+    <a class="button" href="/files/{{ file.id }}/preview?source=1"{% if show_source %} aria-current="true"{% endif %}>Zdrojový text</a>
+    {% endif %}
+    <span class="muted small">Kódování: {{ encoding }}</span>
+  </div>
+  {% if truncated %}
+  <p class="panel grey preview-truncated">Soubor je větší než {{ (limit_bytes / 1000000)|si("MB") }}, zobrazen je jen jeho začátek.
+    Celý soubor můžete <a href="/files/{{ file.id }}/raw" target="_blank" rel="noopener">otevřít</a>
+    nebo <a href="/files/{{ file.id }}/raw?download=1">stáhnout</a>.</p>
+  {% endif %}
+  {% if show_source %}
+  <pre class="textview">{{ text }}</pre>
+  {% else %}
+  <div class="markdown panel md-preview">{{ rendered }}</div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if file.is_pdf or file.is_image %}
+<script type="module" src="/static/js/preview.js?v={{ version }}"></script>
+{% endif %}
+{% endblock %}

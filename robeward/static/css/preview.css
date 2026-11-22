@@ -1,0 +1,51 @@
+/* Preview page (SPEC §6.3) – wireframe additions to the .preview rules in app.css. */
+
+.main.main--wide { max-width: none; }
+.preview-back { margin: 0 0 .4rem; }
+.preview-head { margin-bottom: .4rem; }
+.preview-head h1 { overflow-wrap: anywhere; }
+.preview-original { margin: 0 0 .8rem; }
+
+/* Toolbar above the page / image / text. */
+.viewer { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.viewer-bar { margin-bottom: .5rem; }
+.viewer .viewer-bar { margin-bottom: 0; }
+.viewer-bar label { display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-weight: normal; }
+.viewer-bar input[type=number] { width: 4.5rem; }
+.viewer-bar button[aria-pressed="true"], .viewer-bar a[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.viewer-sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 .3rem; }
+.viewer-zoom { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* The stage scrolls; content wider than the stage stays reachable (auto margins instead of
+   justify-content: center, which would cut off the left edge). */
+.preview .stage { justify-content: flex-start; }
+.preview .stage > canvas, .preview .stage > img { margin: 0 auto; flex-shrink: 0; }
+.preview .stage:focus { outline: none; }
+.preview .stage:focus-visible { outline: 2px solid var(--accent); }
+.viewer-status { margin: 2rem auto; }
+
+/* PDF: page strip on the left, the page in a stage of fixed height that scrolls. */
+.preview--pdf .stage { height: 78vh; min-height: 20rem; scrollbar-gutter: stable; }
+.preview--pdf .strip { max-height: calc(78vh + 2.6rem); padding: 2px; }
+.preview .strip a[aria-current="true"] { outline-offset: -1px; }
+.preview .strip img { display: block; width: 100%; height: auto; background: #fff; }
+.preview .strip a span { display: block; padding-top: 2px; color: var(--muted); }
+.preview .strip a[aria-current="true"] span { color: var(--fg); font-weight: 600; }
+
+/* Image: fitted to the window, or 100 % (click or the toolbar button toggles). */
+.preview--single { grid-template-columns: 1fr; gap: 0; }
+.preview .stage img.fit { cursor: zoom-in; }
+.preview .stage img.actual { max-width: none; max-height: none; cursor: zoom-out; }
+
+/* Text and Markdown. */
+.preview-truncated { margin: 0 0 .8rem; }
+.preview--text .textview { margin: 0; }
+.md-preview { max-width: 52rem; }
+.md-preview table { width: auto; }
+.md-preview pre { white-space: pre-wrap; background: var(--panel); padding: .6rem; }
+
+@media (max-width: 800px) {
+  .preview--pdf .strip { max-height: none; }
+  .preview .strip a { flex: 0 0 90px; }
+  .preview--pdf .stage { height: 70vh; }
+}
