@@ -1,0 +1,15 @@
+{#
+  Markdown editor (docs/SPEC.md §6.6): modes "Náhled" (rich text) and "Markdown", both editable.
+  Usage:  {% from "macros/editor.html" import md_editor %}
+          {{ md_editor("notes", pattern.notes) }}
+  The form field `name` always carries Markdown. Pages using it must load the editor assets:
+          {% from "macros/editor.html" import editor_assets %}{% block scripts %}{{ editor_assets() }}{% endblock %}
+  Placeholder implementation (plain textarea) until the rich editor is bundled.
+#}
+{% macro md_editor(name, value="", id=None, rows=8) %}
+<div class="editor">
+  <textarea name="{{ name }}" id="{{ id or name }}" rows="{{ rows }}">{{ value or "" }}</textarea>
+</div>
+{% endmacro %}
+
+{% macro editor_assets() %}{% endmacro %}
