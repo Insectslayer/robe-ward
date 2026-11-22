@@ -26,7 +26,7 @@ def _renderer() -> MarkdownIt:
     default_link_open = md.renderer.rules.get("link_open")
     default_image = md.renderer.rules.get("image")
 
-    def link_open(tokens, idx, options, env):
+    def link_open(_renderer, tokens, idx, options, env):
         token = tokens[idx]
         href = token.attrGet("href") or ""
         if not _is_local(href):
@@ -36,7 +36,7 @@ def _renderer() -> MarkdownIt:
             return default_link_open(tokens, idx, options, env)
         return md.renderer.renderToken(tokens, idx, options, env)
 
-    def image(tokens, idx, options, env):
+    def image(_renderer, tokens, idx, options, env):
         token = tokens[idx]
         src = token.attrGet("src") or ""
         if not _is_local(src):
