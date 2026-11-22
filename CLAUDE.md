@@ -1,7 +1,7 @@
 # Robe Ward — working notes
 
-The design spec is `SPEC.md`; it is the source of truth for features and the data model.
-The schema diagram is `docs/schema.drawio`; keep it and `SPEC.md` §5 in sync. The user edits the
+The design spec is `docs/SPEC.md`; it is the source of truth for features and the data model.
+The schema diagram is `docs/schema.drawio`; keep it and `docs/SPEC.md` §5 in sync. The user edits the
 diagram in draw.io too: edit the file in place (never regenerate it) and check it for changes first.
 
 ## Environment
@@ -34,7 +34,7 @@ diagram in draw.io too: edit the file in place (never regenerate it) and check i
   forms right (1 vzor, 2–4 vzory, 5+ vzorů). Log messages and code comments are in English.
 - **Templates:** format numbers and dates in Czech style (decimal comma, `22. 11. 2026`) with the
   filters `|num`, `|date`, `|datetime`, `|si("cm")`, `|filesize`. File kinds: `kind|file_kind`.
-  Tag and size colors are CSS classes `.color--<slug>` (see `SPEC.md` §5.1).
+  Tag and size colors are CSS classes `.color--<slug>` (see `docs/SPEC.md` §5.1).
 - **JS / Alpine:** Alpine is the **CSP build** — no inline JS expressions beyond what the
   CSP build supports; put logic in components registered with
   `RW.component("name", () => ({...}))` in a file under `robeward/static/js/`, loaded in
