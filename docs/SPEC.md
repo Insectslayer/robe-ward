@@ -54,23 +54,33 @@ to project the patterns directly.
 
 | Concern | Choice | Notes |
 |---|---|---|
-| Web framework | FastAPI + Uvicorn | Async file streaming, form handling, simple routing. |
+| Web framework | FastAPI + Uvicorn | Routing, form handling, file streaming with HTTP Range (`FileResponse`), streamed responses (ZIP download). |
+| Form uploads | `python-multipart` | Required by FastAPI for forms. Request size limits are enforced by our own middleware while the body streams in. |
 | Templates | Jinja2 | Server-rendered HTML, Czech text. |
-| Interactivity | htmx + Alpine.js | Vendored into `static/vendor/`, never loaded from a CDN. |
+| Interactivity | htmx + Alpine.js (CSP build) | Vendored into `static/vendor/`, never loaded from a CDN. |
+| Rich-text editor | Milkdown core (headless, on ProseMirror + remark) | Notes and fabric notes, in the style of GitLab's comment editor (§6.6). No theme of its own: the editor, our toolbar and the mode switch are styled in `app.css`. Markdown-native (CommonMark + GFM). Bundled by `scripts/build_editor.py` (esbuild) into `static/vendor/editor.min.js`, which is committed, so Node is only needed to update the editor. |
+| Markdown rendering | `markdown-it-py` + `mdit-py-plugins` | Notes, fabric notes and `.md` previews. Raw HTML disabled; GFM extensions (tables, strikethrough, task lists) to match the editor; images pointing outside the app are dropped. |
 | Styling | Plain CSS | No build step. System font stack only. |
-| Database | SQLite via stdlib `sqlite3` | FTS5 for search. WAL mode. |
+| Database | SQLite via stdlib `sqlite3` | FTS5 for search. WAL mode. Foreign keys enforced (§5). |
+| Czech collation | Own pure-Python sort key | Registered with `create_collation`: `ch` after `h`, č ř š ž as separate letters, other diacritics only break ties. The same normalisation backs the case- and diacritic-insensitive name comparison. No ICU or OS locale needed. |
 | Migrations | Numbered `.sql` files tracked with `PRAGMA user_version` | Applied automatically at startup. |
-| PDF rendering | `pypdfium2` | Thumbnails, page count, page size. Permissive license, wheels for Linux/Windows. |
+| PDF rendering | `pypdfium2` | Validation, page count and size, thumbnails, cover generation. PDFium is not thread-safe: every call goes through one process-wide lock. |
 | Image handling | Pillow | Image validation, cover generation (WebP), thumbnails. |
-| In-browser PDF viewer | pdf.js (vendored) | Used for the preview page; "Open full PDF" uses the browser's viewer. |
-| Projector | Pattern Projector, local build | See §9. |
+| Archives, text, config | stdlib `zipfile`, `tarfile`, `codecs`, `tomllib` | `zipfile` decodes non-UTF-8 names as CP852 (`metadata_encoding`). |
+| In-browser PDF viewer | pdf.js (vendored) | A small viewer of our own on the pdf.js library (page canvas + server-rendered thumbnail strip), not the full `viewer.html`. `isEvalSupported: false`; worker loaded from `/static`. |
+| Projector | Pattern Projector, local build | See §9. Building it needs `git` and Node.js on the developer's machine, never at runtime. |
 | Config / paths | `platformdirs` + TOML config | |
-| Packaging / dev | venv + pip, `pytest`, `ruff` | |
+| Packaging / dev | venv + pip, `pytest`, `httpx` (TestClient), `ruff` | End-to-end tests are run by an agent in a real browser (§12). |
 
 Rationale for server rendering over an SPA: the library is small (hundreds of patterns), the server is
 on localhost/LAN, and htmx covers search-as-you-type, inline edits and partial reloads without a Node
 toolchain. Alpine handles purely local UI state (tag inputs, the size picker, the bulk-import review
-table).
+table). Logic that needs tests stays on the server: e.g. the bulk-import rows are computed by
+`importer` in Python (§6.5), not in JavaScript.
+
+The editor in the browser (Milkdown/remark) and the server renderer (`markdown-it-py`) parse
+Markdown independently; both follow CommonMark + GFM, and small differences in rare constructs are
+accepted.
 
 ## 4. Data storage
 
@@ -386,7 +396,7 @@ In the Czech UI the cover is called **náhled**.
   **Delete** buttons.
 - Metadata panels: sizing (sizes per system), materials (fabric chips, fabric notes, hardware),
   notes.
-- **Quick notes:** the notes panel has an edit button that swaps it for the Markdown editor in
+- **Quick notes:** the notes panel has an edit button that swaps it for the rich-text editor in
   place (htmx), so a note can be added while sewing without opening Edit. Saving uses the same
   `updated_at` check as Edit (§6.6); on a conflict the typed text stays in the editor with a
   "reload" message so it isn't lost.
@@ -397,8 +407,7 @@ In the Czech UI the cover is called **náhled**.
 - **Files list:** kind, label, page count, paper size (named when it matches A0–A4 or US Letter
   within ±2 mm, else "W × H mm"), file size. Sorted by kind (default) or by name (§5.4), switchable
   in the list header. Per-file actions:
-  - **Preview** (Czech label **Zobrazit**; "náhled" is reserved for the cover): opens the preview
-    view (§6.3).
+  - **Preview** (Czech label **Zobrazit**): opens the preview view (§6.3).
   - **Open**: `GET /files/{id}/raw` with `Content-Disposition: inline` in a new tab (the browser's
     own viewer).
   - **Download**: same with `attachment`.
@@ -514,9 +523,12 @@ Ward. (Several files for one pattern are added with the Add form, §6.4.)
   Examples: `Střihy/Named/Ella/…` and `Named/Kalle/…` → `Named` is split, `Ella` and `Kalle` are
   patterns. `Ella/Ella_navod.pdf` + `Ella/A0/…` → one pattern. `Ella/A0/` + `Ella/A4/` with no
   files directly in `Ella` is guessed as split and needs one click to fix.
-- **Rows are derived** from the tree and the node modes; they're not stored as a list. Switching a
-  node back to *one pattern* collapses its subtree into one row again, so the switch is its own
-  undo. Edits are stored where they survive regrouping:
+- **Rows are derived** from the tree and the node modes; they're not stored as a list. The server
+  computes them (`importer`, unit-tested): when a switch changes, the page posts the tree's modes
+  and the current edits to `POST /import/proposal` and re-renders the returned rows. The page keeps
+  only UI state and the upload queue. Switching a node back to *one pattern* collapses its subtree
+  into one row again, so the switch is its own undo. Edits are stored where they survive
+  regrouping:
   - per file (kind, import checkbox): kept whichever row the file ends up in;
   - per node (name, tags, cover): kept by the node's path, so a row that disappears and comes back
     has its edits again.
@@ -608,8 +620,15 @@ Ward. (Several files for one pattern are added with the Add form, §6.4.)
   upload. The write is atomic, as for stitched PDFs (§9.3).
 - **Cover:** shows the current cover; replace it by uploading an image or PDF or by picking one of
   the pattern's files (§5.6), or remove it.
-- **Notes:** Editor textbox supports formatting text with buttons; a button for showing raw markdown
-  output.
+- **Notes:** an editor like GitLab's comment editor (Milkdown, §3), with two modes, both editable:
+  - **Náhled:** the user edits the rendered text as in a word processor; a toolbar
+    formats it (bold, italic, strikethrough, heading, bulleted and numbered list, task list, quote,
+    link, code, horizontal rule; no images);
+  - **Markdown:** a plain textarea with the raw Markdown.
+
+  Switching converts the current content (rich → Markdown serialises, Markdown → rich parses), so
+  edits made in either mode are kept. The last used mode is remembered per browser. The form
+  submits Markdown.
 - Validation is done server-side; on error the form partial is re-rendered with messages.
 - `updated_at` is used for optimistic concurrency: if the pattern changed since the form was loaded
   (e.g. edited on the tablet), the save is rejected with a "reload" message.
@@ -751,7 +770,7 @@ HTML pages (full page or htmx partial depending on the `HX-Request` header):
 | POST | `/trash/empty` | Empty trash. |
 | GET | `/import` | Bulk import page. |
 | POST | `/uploads` | Upload files to staging; returns inspected file info (JSON for Alpine, or partial). |
-| POST | `/import/proposal` | Bulk import: which paths to upload / proposed patterns for staged uploads (JSON). |
+| POST | `/import/proposal` | Bulk import: the tree and files to upload for given paths; the rows for given node modes and edits (JSON). |
 | POST | `/import` | Commit a bulk import (JSON rows; per-row results). |
 | GET | `/files/{id}/preview` | Preview page (PDF, image or text). |
 | GET | `/files/{id}/raw` | Stream the file (supports HTTP Range for pdf.js). `?download=1` for attachment. |
@@ -888,6 +907,11 @@ internet access and stitched PDFs flow back into the library.
   and Windows-1250 text).
 - No-egress test: rendered pages contain no external resources; optionally run the test suite with
   sockets to non-loopback addresses blocked.
+- **End-to-end tests** are run by an agent driving a real browser against a dev server with
+  generated fixture data. The scenarios are written in `docs/E2E.md`, complete enough to follow
+  without guessing: each lists its preconditions and fixture data, numbered steps naming the exact
+  UI elements (Czech labels) and the expected result after each step. They cover the workflows in
+  §7, including the bulk-import review table, the editors and the Pattern Projector hand-off.
 
 ## 13. Milestones
 
@@ -907,3 +931,5 @@ internet access and stitched PDFs flow back into the library.
 ## 14. Open items (TODO)
 
 - **Layout of the app:** how are the elements distributed and how do they work; a wireframe demo
+- **End-to-end scenarios:** write `docs/E2E.md` (§12) once the layout is settled, since the steps
+  name concrete UI elements.
