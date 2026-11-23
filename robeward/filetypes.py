@@ -162,6 +162,12 @@ def sniff(path: str | Path, original_name: str) -> FileType | None:
     path = Path(path)
     with open(path, "rb") as fh:
         head = fh.read(_HEAD_BYTES)
+    # Archives first: an uncompressed PDF stored in a ZIP or TAR puts "%PDF-" into the first
+    # kilobyte, and PDFium would happily open the embedded document.
+    if head.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+        return FileType.ZIP
+    if _looks_like_tar(path, head):
+        return FileType.TAR
     if b"%PDF-" in head:
         _check_pdf(path)
         return FileType.PDF
@@ -169,10 +175,6 @@ def sniff(path: str | Path, original_name: str) -> FileType | None:
     if image_type is not None:
         _check_image(path, image_type)
         return image_type
-    if head.startswith((b"PK\x03\x04", b"PK\x05\x06")):
-        return FileType.ZIP
-    if _looks_like_tar(path, head):
-        return FileType.TAR
     text_type = _TEXT_EXTENSIONS.get(PurePosixPath(original_name.replace("\\", "/")).suffix.lower())
     if text_type is not None:
         detect_text_encoding(path)

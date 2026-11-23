@@ -141,7 +141,9 @@ def _iter_zip(path: Path) -> Iterator[_Entry]:
             mode = info.external_attr >> 16
             if info.is_dir():
                 yield _Entry(name, "dir")
-            elif mode and not stat.S_ISREG(mode):
+            elif stat.S_IFMT(mode) not in (0, stat.S_IFREG):
+                # Only entries that declare another file type (symlink, device …) are skipped;
+                # many tools store just permission bits without a type.
                 yield _Entry(name, "link")
             elif info.flag_bits & _ENCRYPTED_FLAG:
                 raise RejectedFile(MSG_ENCRYPTED)
