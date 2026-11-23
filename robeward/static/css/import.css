@@ -1,0 +1,52 @@
+/* Bulk import page (SPEC §6.5). Wireframe: plain and grey, on top of app.css. */
+
+.import-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.import-pickers { justify-content: center; }
+.import-pickers label { position: relative; }
+
+.import-defaults { margin: 1rem 0; }
+.import-defaults summary { cursor: pointer; }
+.tag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .4rem .9rem; margin-top: .4rem; }
+.tag-field { display: flex; flex-direction: column; gap: .15rem; }
+.tag-field .chips { align-items: center; }
+.tag-input { width: 9rem; padding: .1rem .3rem; font-size: .85rem; }
+
+.import-toolbar { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: .5rem 0; border-bottom: 1px solid var(--line); }
+
+.import-tree { margin: .6rem 0 1rem; }
+.import-item.indent-1 { margin-left: 1.2rem; }
+.import-item.indent-2 { margin-left: 2.4rem; }
+.import-item.indent-3 { margin-left: 3.6rem; }
+.import-item.indent-4 { margin-left: 4.8rem; }
+.import-item.indent-5 { margin-left: 6rem; }
+.import-item.indent-6 { margin-left: 7.2rem; }
+.import-item.indent-7 { margin-left: 8.4rem; }
+.import-item.indent-8 { margin-left: 9.6rem; }
+.import-item .tree-head { border-left: 2px solid var(--line); padding-left: .6rem; }
+
+.mode-switch { display: inline-flex; gap: 0; }
+.mode-switch button { border-radius: 0; }
+.mode-switch button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.mode-switch button:last-child { border-radius: 0 var(--radius) var(--radius) 0; margin-left: -1px; }
+
+.row-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.row-name { min-width: 14rem; flex: 0 1 22rem; font-weight: 600; }
+.row-progress { width: 8rem; height: .6rem; }
+.row-body { display: flex; flex-direction: column; gap: .3rem; margin-top: .3rem; }
+.row-tags summary { cursor: pointer; }
+.cover-picker select { max-width: 24rem; }
+input.invalid, select.invalid { border-color: var(--danger); outline: 2px solid var(--danger); }
+
+.import-files { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.import-files td { padding: .2rem .4rem; border-top: 1px solid var(--line); vertical-align: middle; }
+.import-files tr.file-unticked td { color: var(--muted); }
+.import-files tr.file-rejected td { color: var(--muted); text-decoration: line-through; }
+.import-files tr.file-rejected td:nth-child(4) { text-decoration: none; }
+
+.import-skipped summary { cursor: pointer; }
+
+@media (max-width: 700px) {
+  .import-item.indent-1, .import-item.indent-2, .import-item.indent-3, .import-item.indent-4,
+  .import-item.indent-5, .import-item.indent-6, .import-item.indent-7, .import-item.indent-8 { margin-left: .6rem; }
+  .row-name { min-width: 0; flex: 1 1 100%; }
+}
