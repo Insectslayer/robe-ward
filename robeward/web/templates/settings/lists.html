@@ -47,7 +47,7 @@
         </td>
         <td>{{ color_picker(url, t.color, colors) }}</td>
         <td class="nowrap">{{ plural(t.usage, 'střih', 'střihy', 'střihů') }}</td>
-        <td class="actions">
+        <td><div class="row-actions">
           <form method="post" action="{{ url }}" class="inline">
             {% if t.is_hidden %}
             <button type="submit" name="action" value="show" class="small">Zobrazit</button>
@@ -90,7 +90,7 @@
             </div>
           </details>
           {% endif %}
-        </td>
+        </div></td>
       </tr>
       {% else %}
       <tr><td colspan="5" class="muted">Seznam je prázdný. Přidejte první položku výše.</td></tr>

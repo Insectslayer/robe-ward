@@ -11,8 +11,8 @@
 .vocab td { vertical-align: middle; }
 .vocab tr.is-hidden td { color: var(--muted); background: #fafafa; }
 .vocab tr:target td { background: #fffbe6; }
-.vocab .actions { display: flex; gap: .3rem; flex-wrap: wrap; align-items: flex-start; }
-.vocab .actions details.confirm[open] > div { min-width: 16rem; }
+.vocab .row-actions { display: flex; gap: .3rem; flex-wrap: wrap; align-items: flex-start; }
+.vocab .row-actions details.confirm[open] > div { min-width: 16rem; }
 
 .rename { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
 .rename input[type=text] { width: auto; flex: 1 1 10rem; max-width: 18rem; }

@@ -57,7 +57,7 @@
         </td>
         <td>{{ color_picker(url, s.color, colors) }}</td>
         <td class="nowrap">{{ plural(s.usage, 'střih', 'střihy', 'střihů') }}</td>
-        <td class="actions">
+        <td><div class="row-actions">
           <form method="post" action="{{ url }}" class="inline">
             {% if s.is_hidden %}
             <button type="submit" name="action" value="show" class="small">Zobrazit</button>
@@ -81,7 +81,7 @@
             <button type="submit" class="small danger">Smazat</button>
           </form>
           {% endif %}
-        </td>
+        </div></td>
       </tr>
       {% endfor %}
     </tbody>
