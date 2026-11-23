@@ -116,9 +116,9 @@ A0 = (841.0, 1189.0)
 
 def pattern_files(name: str, color: str) -> dict[str, bytes]:
     return {
-        f"{name} - návod.pdf": pdf_bytes([A4] * 4, f"{name} – návod", color),
-        f"{name} A4.pdf": pdf_bytes([A4] * 6, f"{name} – A4", color),
-        f"{name} A0.pdf": pdf_bytes([A0], f"{name} – A0", color),
+        f"{name} - návod.pdf": pdf_bytes([A4] * 4, f"{name} - návod", color),
+        f"{name} A4.pdf": pdf_bytes([A4] * 6, f"{name} - A4", color),
+        f"{name} A0.pdf": pdf_bytes([A0], f"{name} - A0", color),
         "poznámky.md": f"# {name}\n\nSpotřeba látky: **2,4 m** při šíři 140 cm.\n".encode(),
     }
 
