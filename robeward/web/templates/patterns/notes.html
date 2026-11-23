@@ -1,0 +1,13 @@
+{# Quick notes as a page of its own: the fallback without JavaScript (htmx swaps the partial in place). #}
+{% extends "base.html" %}
+{% from "macros/editor.html" import editor_assets %}
+{% block title %}Poznámky – {{ pattern.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/pattern.css?v={{ version }}">{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ pattern.name }}</h1>
+  <a class="button right" href="/patterns/{{ pattern.id }}">Zpět na detail</a>
+</div>
+{% include "partials/pattern_notes_form.html" %}
+{% endblock %}
+{% block scripts %}{{ editor_assets() }}{% endblock %}

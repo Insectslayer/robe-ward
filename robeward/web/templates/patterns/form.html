@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% from "macros/editor.html" import md_editor, editor_assets %}
+{% from "patterns/_macros.html" import tag_input, field_error, chip %}
+{% set editing = pattern is not none %}
+{% block title %}{% if editing %}Upravit {{ pattern.name }}{% else %}Přidat střih{% endif %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/pattern.css?v={{ version }}">{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  {% if editing %}
+  <h1>Upravit střih</h1>
+  <span class="muted">{{ pattern.name }}</span>
+  <a class="button right" href="/patterns/{{ pattern.id }}">Zpět na detail</a>
+  {% else %}
+  <h1>Přidat střih</h1>
+  <a class="button right" href="/">Zpět do knihovny</a>
+  {% endif %}
+</div>
+
+{% if conflict %}
+<div class="errors conflict" role="alert">
+  <p><strong>Střih se mezitím změnil</strong> (např. na jiném zařízení), proto se změny neuložily.
+    Vše, co jste zadali, zůstalo ve formuláři.</p>
+  <p>Můžete si <a href="/patterns/{{ pattern.id }}" target="_blank" rel="noopener">otevřít aktuální verzi v nové záložce</a>
+    a porovnat ji, nebo <a href="/patterns/{{ pattern.id }}/edit">načíst formulář znovu</a> (vaše úpravy se ztratí),
+    nebo uložit tento formulář a změny z druhého zařízení přepsat:</p>
+  <button type="submit" form="pattern-form" name="overwrite" value="1" class="danger">Přesto uložit a přepsat</button>
+</div>
+{% elif error_summary %}
+<div class="errors" role="alert">
+  <strong>Střih se neuložil:</strong>
+  <ul>{% for message in error_summary %}<li>{{ message }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form id="pattern-form" class="pattern-form" method="post"
+      action="{% if editing %}/patterns/{{ pattern.id }}{% else %}/patterns{% endif %}"
+      x-data="patternForm" data-state='{{ form_state | tojson }}' @submit="onSubmit">
+  {% if editing %}<input type="hidden" name="updated_at" value="{{ state.updated_at or '' }}">{% endif %}
+
+  <div class="form-grid">
+    <div class="form-main">
+      {# --- Základní údaje ------------------------------------------------------------------ #}
+      <fieldset>
+        <legend>Základní údaje</legend>
+        <div class="field{% if errors.name %} error{% endif %}">
+          <label for="name">Název</label>
+          <input type="text" id="name" name="name" value="{{ data.name }}" maxlength="200"
+                 x-model="name" @input="nameEdited">
+          <div class="hint" x-show="nameIsAuto" x-cloak>Název je převzatý z nahrané složky nebo prvního souboru; můžete ho přepsat.</div>
+          {{ field_error(errors, "name") }}
+        </div>
+        {{ tag_input("general", "Štítky", tags.general, errors, "Volné štítky, např. „léto“, „pro začátečníky“.") }}
+      </fieldset>
+
+      {# --- Typ oděvu a pro koho ------------------------------------------------------------- #}
+      <fieldset>
+        <legend>Typ oděvu a pro koho</legend>
+        {{ tag_input("garment_type", "Typ oděvu", tags.garment_type, errors) }}
+        {{ tag_input("audience", "Pro koho", tags.audience, errors) }}
+      </fieldset>
+
+      {# --- Velikosti ------------------------------------------------------------------------ #}
+      <fieldset class="sizes-field">
+        <legend>Velikosti</legend>
+        <div x-data="sizePicker" data-systems='{{ sizes.systems | tojson }}' data-selected='{{ sizes.selected | tojson }}'>
+          <template x-for="system in shown" :key="system.kind">
+            <div class="size-system">
+              <div class="size-system-head">
+                <strong x-text="system.kind"></strong>
+                <label class="check">od
+                  <select @change="setFrom(system, $event)" :aria-label="rangeLabel(system, 'od')">
+                    <option value="">–</option>
+                    <template x-for="size in system.sizes" :key="size.id">
+                      <option :value="size.id" x-text="size.label" :selected="size.id === system.from"></option>
+                    </template>
+                  </select>
+                </label>
+                <label class="check">do
+                  <select @change="setTo(system, $event)" :aria-label="rangeLabel(system, 'do')">
+                    <option value="">–</option>
+                    <template x-for="size in system.sizes" :key="size.id">
+                      <option :value="size.id" x-text="size.label" :selected="size.id === system.to"></option>
+                    </template>
+                  </select>
+                </label>
+                <span class="muted small" x-text="summary(system)"></span>
+                <button type="button" class="small right" @click="removeSystem(system)">Odebrat soustavu</button>
+              </div>
+              <div class="size-boxes">
+                <template x-for="size in system.sizes" :key="size.id">
+                  <label class="size-box" :class="boxClass(size)">
+                    <input type="checkbox" name="size" :value="size.id" :checked="isSelected(size.id)" @change="toggle(size.id)">
+                    <span x-text="size.label"></span>
+                  </label>
+                </template>
+              </div>
+            </div>
+          </template>
+          <p class="muted" x-show="noneShown">Zatím žádné velikosti.</p>
+
+          <div class="toolbar">
+            <select class="add-system" @change="addSystem($event)" aria-label="Přidat velikostní soustavu">
+              <option value="">Přidat velikostní soustavu…</option>
+              <template x-for="kind in available()" :key="kind">
+                <option :value="kind" x-text="kind"></option>
+              </template>
+              <option value="__new__">+ Nová vlastní soustava…</option>
+            </select>
+          </div>
+
+          <div class="panel grey new-system" x-show="creating" x-cloak>
+            <div class="field">
+              <label for="new-system-kind">Název soustavy</label>
+              <input type="text" id="new-system-kind" x-model="newKind" placeholder="např. Named 0–12" @keydown.enter.prevent="createSystem">
+              <div class="error-text" x-show="newErrors.kind" x-text="newErrors.kind"></div>
+            </div>
+            <div class="field">
+              <label for="new-system-labels">Velikosti (oddělené čárkou, od nejmenší)</label>
+              <input type="text" id="new-system-labels" x-model="newLabels" placeholder="0, 2, 4, 6, 8, 10, 12" @keydown.enter.prevent="createSystem">
+              <div class="error-text" x-show="newErrors.labels" x-text="newErrors.labels"></div>
+            </div>
+            <div class="toolbar">
+              <button type="button" class="primary" @click="createSystem" :disabled="saving">Vytvořit soustavu</button>
+              <button type="button" @click="cancelCreate">Zrušit</button>
+            </div>
+            <p class="wf-note">Soustava se uloží hned (POST /sizes), ne až s formulářem. Upravit ji lze v Nastavení → Seznamy.</p>
+          </div>
+          <p class="wf-note">Zvolte rozsah od–do (zaškrtne všechny velikosti mezi), pak případně jednotlivé velikosti odškrtněte.</p>
+          <noscript>
+            {% for sid in sizes.selected %}<input type="hidden" name="size" value="{{ sid }}">{% endfor %}
+            <div class="hint">Úprava velikostí vyžaduje JavaScript; uložení je zachová.</div>
+          </noscript>
+        </div>
+      </fieldset>
+
+      {# --- Materiály ------------------------------------------------------------------------ #}
+      <fieldset>
+        <legend>Materiály</legend>
+        {{ tag_input("fabric", "Doporučené látky", tags.fabric, errors) }}
+        <div class="field">
+          <label for="fabric_notes">Spotřeba a poznámky k látkám</label>
+          {{ md_editor("fabric_notes", data.fabric_notes, rows=4) }}
+          <div class="hint">Např. „2,4 m při šířce 140 cm (velikost 40); viskóza na podšívku“.</div>
+        </div>
+        <div class="field">
+          <label for="hardware">Galanterie</label>
+          <textarea id="hardware" name="hardware" rows="2" placeholder="Zipy, knoflíky, guma…">{{ data.hardware or "" }}</textarea>
+        </div>
+      </fieldset>
+
+      {# --- Stav ------------------------------------------------------------------------------ #}
+      <fieldset>
+        <legend>Stav</legend>
+        <label class="check"><input type="checkbox" name="is_made" value="1" {% if data.is_made %}checked{% endif %}> Ušito</label>
+        <label class="check"><input type="checkbox" name="is_favorite" value="1" {% if data.is_favorite %}checked{% endif %}> Oblíbený</label>
+      </fieldset>
+
+      {# --- Poznámky -------------------------------------------------------------------------- #}
+      <fieldset>
+        <legend><label for="notes" class="inline">Poznámky</label></legend>
+        {{ md_editor("notes", data.notes) }}
+      </fieldset>
+    </div>
+
+    <div class="form-side">
+      {% include "patterns/_form_files.html" %}
+      {% include "patterns/_form_cover.html" %}
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="primary" :disabled="uploading">
+      <span x-show="!uploading">{% if editing %}Uložit změny{% else %}Uložit střih{% endif %}</span>
+      <span x-show="uploading" x-cloak>Čekám na dokončení nahrávání…</span>
+    </button>
+    <a class="button" href="{% if editing %}/patterns/{{ pattern.id }}{% else %}/{% endif %}">Zrušit</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+{{ editor_assets() }}
+<script src="/static/js/pattern_form.js?v={{ version }}"></script>
+{% endblock %}
