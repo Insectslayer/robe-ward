@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Koš{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/pattern.css?v={{ version }}">{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Koš</h1>
+  {% if items %}
+  <span class="muted">{{ plural(items | length, "střih", "střihy", "střihů") }}</span>
+  <div class="toolbar right">
+    <details class="confirm">
+      <summary class="button danger">Vysypat koš…</summary>
+      <div>
+        <p>Trvale smazat {{ plural(items | length, "střih", "střihy", "střihů") }} včetně všech souborů? Tuto akci nelze vrátit.</p>
+        <form method="post" action="/trash/empty">
+          <button type="submit" class="danger">Ano, vysypat koš</button>
+        </form>
+      </div>
+    </details>
+  </div>
+  {% endif %}
+</div>
+
+<p class="wf-note">Smazané střihy zůstávají i se soubory v koši, dokud je nesmažete trvale.
+  {% if retention_days %}Střihy, které jsou v koši déle než {{ plural(retention_days, "den", "dny", "dní") }}, se při spuštění aplikace mažou automaticky.{% else %}Automatické mazání je vypnuté (nastavení <code>trash_retention_days</code>).{% endif %}</p>
+
+{% if items %}
+<table class="trash-list">
+  <thead>
+    <tr><th></th><th>Název</th><th>Soubory</th><th>Smazáno</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <tr>
+      <td class="thumb-cell">
+        <a href="/patterns/{{ item.id }}"><img class="thumb" src="/patterns/{{ item.id }}/cover.webp?w=160" alt="" loading="lazy"></a>
+      </td>
+      <td><a href="/patterns/{{ item.id }}">{{ item.name }}</a></td>
+      <td class="nowrap">{{ plural(item.file_count, "soubor", "soubory", "souborů") }}</td>
+      <td class="nowrap">{{ item.deleted_at | datetime }}</td>
+      <td>
+        <div class="toolbar">
+          <form method="post" action="/patterns/{{ item.id }}/restore" class="inline">
+            <button type="submit" class="small">Obnovit</button>
+          </form>
+          <details class="confirm">
+            <summary class="button small danger">Smazat trvale…</summary>
+            <div>
+              <p>Trvale smazat „{{ item.name }}“ včetně souborů?</p>
+              <form method="post" action="/patterns/{{ item.id }}/purge">
+                <button type="submit" class="small danger">Ano, smazat trvale</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty">
+  <p>Koš je prázdný.</p>
+  <p><a class="button" href="/">Zpět do knihovny</a></p>
+</div>
+{% endif %}
+{% endblock %}

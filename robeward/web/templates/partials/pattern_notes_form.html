@@ -1,0 +1,27 @@
+{# Quick-notes editor on the detail page (§6.2). Context: pattern, notes, updated_at, conflict.
+   Saved with the same updated_at check as Edit; on a conflict the typed text stays here. #}
+{% from "macros/editor.html" import md_editor %}
+<section class="panel" id="notes-panel">
+  <form method="post" action="/patterns/{{ pattern.id }}/notes"
+        hx-post="/patterns/{{ pattern.id }}/notes" hx-target="#notes-panel" hx-swap="outerHTML">
+    <div class="panel-head">
+      <h2><label for="quick-notes" class="inline">Poznámky</label></h2>
+    </div>
+    {% if conflict %}
+    <div class="errors conflict" role="alert">
+      <p><strong>Střih se mezitím změnil</strong> (např. na jiném zařízení), proto se poznámky neuložily.
+        Váš text zůstal v editoru.</p>
+      <p><a href="/patterns/{{ pattern.id }}" target="_blank" rel="noopener">Otevřít aktuální verzi v nové záložce</a>
+        (text si případně zkopírujte), nebo:</p>
+      <button type="submit" name="overwrite" value="1" class="danger small">Přesto uložit a přepsat</button>
+    </div>
+    {% endif %}
+    <input type="hidden" name="updated_at" value="{{ updated_at or '' }}">
+    {{ md_editor("notes", notes, id="quick-notes") }}
+    <div class="form-actions">
+      <button type="submit" class="primary">Uložit poznámky</button>
+      <a class="button" href="/patterns/{{ pattern.id }}"
+         hx-get="/patterns/{{ pattern.id }}/notes?view=1" hx-target="#notes-panel" hx-swap="outerHTML">Zrušit</a>
+    </div>
+  </form>
+</section>

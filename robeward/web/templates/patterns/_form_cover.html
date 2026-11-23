@@ -1,0 +1,43 @@
+{# Cover ("náhled") section of the pattern form; logic in the "patternForm" component. #}
+<fieldset class="cover-field{% if errors.cover %} error{% endif %}">
+  <legend>Náhled</legend>
+  <input type="hidden" name="cover_touched" :value="coverTouched ? '1' : ''">
+  <template x-for="item in coverOnly" :key="item.id">
+    <input type="hidden" name="cover_only" :value="item.id">
+  </template>
+
+  <div class="cover-layout">
+    {% if editing %}
+    <figure class="cover-current" x-show="hasCover">
+      <img src="/patterns/{{ pattern.id }}/cover.webp?w=320" alt="Současný náhled">
+      <figcaption class="small muted">Současný náhled</figcaption>
+    </figure>
+    {% endif %}
+
+    <div class="cover-options">
+      <template x-for="option in coverOptions()" :key="option.value">
+        <label class="check cover-option">
+          <input type="radio" name="cover" :value="option.value" :checked="option.value === cover" @change="chooseCover(option.value)">
+          <span>
+            <span x-text="option.label"></span>
+            <span class="muted small" x-show="option.hint" x-text="option.hint"></span>
+          </span>
+          <button type="button" class="small" x-show="option.removable" @click.prevent="removeCoverOnly(option.id)">Odebrat</button>
+        </label>
+      </template>
+      <noscript>
+        <label class="check"><input type="radio" name="cover" value="keep" checked> Beze změny</label>
+        {% if editing %}<label class="check"><input type="radio" name="cover" value="none"> Odstranit náhled</label>{% endif %}
+      </noscript>
+
+      <p>
+        <label class="button small">Nahrát obrázek nebo PDF pro náhled…<input type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.jpg,.jpeg,.png,.webp" @change="pickCover"></label>
+      </p>
+      <div class="error-text" x-show="coverError" x-text="coverError"></div>
+      {{ field_error(errors, "cover") }}
+    </div>
+  </div>
+  <p class="wf-note">Náhled se vytvoří jako obrázek (u PDF z 1. strany) a nezávisí na zdrojovém souboru.
+    {% if not editing %}Návrh vybere první obrázek, jinak návod, jinak střih; dokud volbu nezměníte, upravuje se podle nahraných souborů.{% endif %}
+    „Jen jako náhled“ u souboru z něj udělá náhled, ale mezi soubory střihu ho neuloží.</p>
+</fieldset>

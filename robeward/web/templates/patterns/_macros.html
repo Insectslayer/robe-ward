@@ -1,0 +1,68 @@
+{# Shared bits of the pattern pages. #}
+
+{# A tag or size chip in its color. #}
+{% macro chip(name, color=None) -%}
+<span class="chip{% if color %} color--{{ color }}{% endif %}">{{ name }}</span>
+{%- endmacro %}
+
+{# Chips of a list of tags (dicts with name, color); nothing when empty. #}
+{% macro chip_list(items, label=None) %}
+{% if items %}
+<div class="chips">
+  {% if label %}<span class="chips-label">{{ label }}:</span>{% endif %}
+  {% for t in items %}{{ chip(t.name, t.color) }}{% endfor %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{# A form field's error message. #}
+{% macro field_error(errors, key) %}
+{% if errors and errors.get(key) %}<div class="error-text">{{ errors[key] }}</div>{% endif %}
+{% endmacro %}
+
+{#
+  Tag input (Alpine component "tagInput" in static/js/pattern_form.js), limited to one kind.
+  Chips with remove buttons, autocomplete from GET /suggest/<kind>, and an inline
+  "Vytvořit „…“" option; posts "tag" (id) and "new_tag" ("<kind>:<name>") fields.
+#}
+{% macro tag_input(kind, label, selected, errors, hint=None) %}
+{% set error = errors.get("tags_" ~ kind) if errors else None %}
+<div class="field tag-field{% if error %} error{% endif %}" x-data="tagInput"
+     data-kind="{{ kind }}" data-tags='{{ selected | tojson }}'>
+  <label for="tag-input-{{ kind }}">{{ label }}</label>
+  <div class="tag-input" @click="focusInput">
+    <template x-for="(tag, index) in tags" :key="tag.key">
+      <span class="chip" :class="chipClass(tag)">
+        <span x-text="tag.name"></span>
+        <span class="chip-new" x-show="isNew(tag)">nový</span>
+        <button type="button" @click="remove(index)" :aria-label="removeLabel(tag)" title="Odebrat">×</button>
+        <input type="hidden" :name="fieldName(tag)" :value="fieldValue(tag)">
+      </span>
+    </template>
+    <input type="text" id="tag-input-{{ kind }}" class="tag-query" autocomplete="off"
+           placeholder="Začněte psát…" role="combobox" aria-autocomplete="list"
+           :aria-expanded="isOpen" x-ref="input" x-model="query"
+           @input.debounce.150ms="search" @focus="openList" @blur="closeSoon"
+           @keydown.enter.prevent="pickActive" @keydown.down.prevent="move(1)"
+           @keydown.up.prevent="move(-1)" @keydown.escape="close" @keydown.backspace="backspace">
+  </div>
+  <ul class="suggest" role="listbox" x-show="isOpen" x-cloak>
+    <template x-for="(option, index) in options" :key="option.key">
+      <li role="option" :class="optionClass(index)" :aria-selected="index === active"
+          @mousedown.prevent="pick(index)">
+        <span :class="chipClass(option)" x-text="option.label"></span>
+      </li>
+    </template>
+    <li class="muted" x-show="noOptions">Nic nenalezeno.</li>
+  </ul>
+  {% if hint %}<div class="hint">{{ hint }}</div>{% endif %}
+  {% if error %}<div class="error-text">{{ error }}</div>{% endif %}
+  <noscript>
+    {% for t in selected %}
+    {% if t.id %}<input type="hidden" name="tag" value="{{ t.id }}">{% else %}<input type="hidden" name="new_tag" value="{{ kind }}:{{ t.name }}">{% endif %}
+    {{ chip(t.name, t.color) }}
+    {% endfor %}
+    <div class="hint">Úprava štítků vyžaduje JavaScript; uložení je zachová.</div>
+  </noscript>
+</div>
+{% endmacro %}
