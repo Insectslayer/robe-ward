@@ -83,7 +83,7 @@
       <div class="toolbar file-actions" x-show="!file.remove">
         <label class="button small">Nahradit soubor…<input type="file" class="visually-hidden" @change="pickReplacement(file, $event)"></label>
         <button type="button" class="small" x-show="file.can_be_cover" @click="existingAsCover(file)">Jen jako náhled</button>
-        <button type="button" class="small danger" :data-confirm="removeConfirm(file)" @click="removeExisting(file)">Odebrat</button>
+        <button type="button" class="small danger" @click="removeExisting(file)">Odebrat</button>
       </div>
     </div>
   </template>
@@ -105,10 +105,6 @@
           <template x-for="dup in file.duplicates" :key="dup.pattern_id">
             <a :href="'/patterns/' + dup.pattern_id" target="_blank" x-text="dupLabel(dup)"></a>
           </template>
-          <span class="toolbar">
-            <button type="button" class="small" @click="acceptDuplicate(file)">Přidat i tak</button>
-            <button type="button" class="small" @click="removeNew(file)">Přeskočit</button>
-          </span>
         </div>
       </template>
       <div class="file-fields">

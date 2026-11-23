@@ -572,16 +572,13 @@
         return Boolean(file && file.duplicates && file.duplicates.length);
       },
 
+      // Duplicates are only reported; the user removes the file if it isn't wanted.
       showDuplicateWarning(file) {
-        return this.hasDuplicates(file) && !file.dup_ok;
+        return this.hasDuplicates(file);
       },
 
       dupLabel(dup) {
         return dup.pattern_name + (dup.in_trash ? " (v koši)" : "");
-      },
-
-      acceptDuplicate(file) {
-        file.dup_ok = true;
       },
 
       newRowClass(file) {
@@ -623,10 +620,6 @@
 
       replaceDupOk(file) {
         return file.replace && file.dup_ok ? "1" : "";
-      },
-
-      removeConfirm(file) {
-        return "Odebrat soubor „" + file.name + "“? Při uložení se trvale smaže.";
       },
 
       removeExisting(file) {

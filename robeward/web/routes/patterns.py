@@ -14,7 +14,7 @@ component ``patternForm`` (static/js/pattern_form.js) keeps these fields in sync
 - existing files (Edit): ``file_id`` (repeated) with ``file_kind_<id>``, ``file_label_<id>``,
   ``file_replace_<id>`` (staged id of the new content) and ``file_remove`` (repeated id);
 - ``cover``: ``keep``, ``none``, ``staged:<staged id>`` or ``file:<file id>``; ``cover_touched``;
-- ``updated_at`` (Edit, optimistic concurrency) and ``overwrite`` (save despite a conflict).
+- ``updated_at`` (Edit, optimistic concurrency).
 
 On an error the whole form is rendered again from the posted values, so nothing typed or
 uploaded is lost (staged uploads are looked up again in the staging area).
@@ -71,7 +71,6 @@ class FormState:
     cover: str = "keep"
     cover_touched: bool = False
     updated_at: str | None = None
-    overwrite: bool = False
     errors: dict[str, str] = field(default_factory=dict)
 
     def tag_ids(self) -> list[int]:
@@ -175,7 +174,6 @@ def parse_form(form: FormData) -> FormState:
     state.cover = text("cover") or "keep"
     state.cover_touched = bool(form.get("cover_touched"))
     state.updated_at = text("updated_at") or None
-    state.overwrite = bool(form.get("overwrite"))
     return state
 
 
@@ -376,7 +374,7 @@ def update(pid: int, request: Request, conn: DbConn, config: AppConfig, form: Po
             raise ValidationError(state.errors)
         with db.transaction(conn):
             patterns.update(conn, config, pid, _with_new_tags(conn, state),
-                            None if state.overwrite else state.updated_at,
+                            state.updated_at,
                             state.file_changes(), state.cover_spec(True))
     except ValidationError as exc:
         return render_form(request, conn, config, state, pattern=row, errors=exc.errors,
@@ -439,9 +437,8 @@ def save_notes(pid: int, request: Request, conn: DbConn, form: PostedForm):
     notes = notes if isinstance(notes, str) else ""
     expected = form.get("updated_at")
     expected = expected if isinstance(expected, str) else None
-    overwrite = bool(form.get("overwrite"))
     try:
-        patterns.set_notes(conn, pid, notes, None if overwrite else expected)
+        patterns.set_notes(conn, pid, notes, expected)
     except NotFound:
         raise HTTPException(404) from None
     except ConflictError:

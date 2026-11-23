@@ -289,7 +289,7 @@ def test_edit_validation_error_keeps_file_changes(client, conn, config):
     assert _files_by_name(conn, pid)["Ella A0.pdf"]["label"] is None  # nothing saved
 
 
-def test_edit_conflict_keeps_input_and_can_overwrite(client, conn, config):
+def test_edit_conflict_keeps_input(client, conn, config):
     pid = sample_pattern(conn, config)
     fields = _edit_fields(conn, pid, name="Moje verze")
     patterns.set_notes(conn, pid, "z tabletu", None)  # someone else saves meanwhile
@@ -297,12 +297,8 @@ def test_edit_conflict_keeps_input_and_can_overwrite(client, conn, config):
     assert resp.status_code == 409
     assert "Střih se mezitím změnil" in resp.text
     assert 'value="Moje verze"' in resp.text
-    assert 'name="overwrite"' in resp.text
+    assert 'name="overwrite"' not in resp.text
     assert patterns.get(conn, pid)["name"] == "Ella"
-    resp = client.post(f"/patterns/{pid}", data={**fields, "overwrite": "1"},
-                       follow_redirects=False)
-    assert resp.status_code == 303
-    assert patterns.get(conn, pid)["name"] == "Moje verze"
 
 
 def test_edit_trashed_or_missing_pattern(client, conn, config):
@@ -386,9 +382,6 @@ def test_quick_notes_conflict_keeps_text(client, conn, config):
     assert "Střih se mezitím změnil" in resp.text and "můj text" in resp.text
     assert f'value="{stale}"' in resp.text
     assert patterns.get(conn, pid)["notes"] == "z tabletu"
-    resp = client.post(f"/patterns/{pid}/notes", headers=HTMX,
-                       data={"notes": "můj text", "updated_at": stale, "overwrite": "1"})
-    assert patterns.get(conn, pid)["notes"] == "můj text"
 
 
 def test_quick_notes_without_htmx(client, conn, config):

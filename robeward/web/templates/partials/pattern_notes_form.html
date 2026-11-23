@@ -11,9 +11,8 @@
     <div class="errors conflict" role="alert">
       <p><strong>Střih se mezitím změnil</strong> (např. na jiném zařízení), proto se poznámky neuložily.
         Váš text zůstal v editoru.</p>
-      <p><a href="/patterns/{{ pattern.id }}" target="_blank" rel="noopener">Otevřít aktuální verzi v nové záložce</a>
-        (text si případně zkopírujte), nebo:</p>
-      <button type="submit" name="overwrite" value="1" class="danger small">Přesto uložit a přepsat</button>
+      <p>Text si zkopírujte a <a href="/patterns/{{ pattern.id }}">načtěte stránku znovu</a>, nebo si
+        <a href="/patterns/{{ pattern.id }}" target="_blank" rel="noopener">otevřete aktuální verzi v nové záložce</a>.</p>
     </div>
     {% endif %}
     <input type="hidden" name="updated_at" value="{{ updated_at or '' }}">
