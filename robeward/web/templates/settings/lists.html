@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "settings/_macros.html" import tabs_nav, color_picker, move_buttons, error_text %}
+{% set section = 'settings' %}
+{% block title %}{{ kind_label }} · Nastavení{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/settings.css?v={{ version }}">
+{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Nastavení → Seznamy</h1></div>
+{{ tabs_nav(tabs, current) }}
+
+<div class="panel stack">
+  <form method="post" action="/settings/lists/{{ kind }}" class="toolbar add-form">
+    <label for="new-name">Nová položka do seznamu „{{ kind_label }}“</label>
+    <input type="text" id="new-name" name="name" maxlength="100" required
+           value="{{ error.value if error.key == 'new' else '' }}">
+    <button type="submit" class="primary">Přidat</button>
+  </form>
+  {{ error_text(error, 'new') }}
+  <p class="wf-note">Názvy jsou v seznamu jedinečné bez ohledu na velikost písmen a diakritiku
+    („Šaty“ = „saty“). Počty zahrnují i střihy v koši. Pořadí platí ve výběrech a filtrech;
+    skryté položky se nenabízejí, ale u střihů zůstávají.</p>
+
+  <table class="vocab">
+    <thead>
+      <tr><th>Pořadí</th><th>Název</th><th>Barva</th><th>Použito</th><th>Akce</th></tr>
+    </thead>
+    <tbody>
+      {% for t in tags %}
+      {% set url = '/settings/lists/' ~ kind ~ '/' ~ t.id %}
+      {% set key = 'tag-' ~ t.id %}
+      <tr id="t{{ t.id }}" {% if t.is_hidden %}class="is-hidden"{% endif %}>
+        <td>{{ move_buttons(url, loop.first, loop.last) }}</td>
+        <td>
+          <form method="post" action="{{ url }}" class="rename">
+            <input type="hidden" name="action" value="rename">
+            <input type="text" name="name" aria-label="Název" maxlength="100" required
+                   value="{{ error.value if error.key == key and error.value else t.name }}">
+            <button type="submit" class="small">Přejmenovat</button>
+          </form>
+          <div class="row-meta">
+            <span class="chip{% if t.color %} color--{{ t.color }}{% endif %}">{{ t.name }}</span>
+            {% if t.builtin %}<span class="badge" title="Vestavěné položky nelze smazat, jen skrýt">vestavěná</span>{% endif %}
+            {% if t.is_hidden %}<span class="badge">skrytá</span>{% endif %}
+          </div>
+          {{ error_text(error, key) }}
+        </td>
+        <td>{{ color_picker(url, t.color, colors) }}</td>
+        <td class="nowrap">{{ plural(t.usage, 'střih', 'střihy', 'střihů') }}</td>
+        <td><div class="row-actions">
+          <form method="post" action="{{ url }}" class="inline">
+            {% if t.is_hidden %}
+            <button type="submit" name="action" value="show" class="small">Zobrazit</button>
+            {% else %}
+            <button type="submit" name="action" value="hide" class="small">Skrýt</button>
+            {% endif %}
+          </form>
+          {% if tags | length > 1 %}
+          <details class="confirm">
+            <summary class="button small">Sloučit do…</summary>
+            <div>
+              <form method="post" action="{{ url }}/merge" class="stack">
+                <label>Sloučit „{{ t.name }}“ do
+                  <select name="target" required>
+                    <option value="">— vyberte —</option>
+                    {% for o in tags if o.id != t.id %}
+                    <option value="{{ o.id }}">{{ o.name }}{% if o.is_hidden %} (skrytá){% endif %}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <p class="small">Střihy s „{{ t.name }}“ ({{ t.usage }}) dostanou místo ní vybranou
+                  položku.
+                  {% if t.builtin %}„{{ t.name }}“ je vestavěná, proto se nesmaže, jen skryje.
+                  {% else %}„{{ t.name }}“ se pak smaže.{% endif %}</p>
+                <button type="submit" class="danger">Sloučit</button>
+              </form>
+            </div>
+          </details>
+          {% endif %}
+          {% if not t.builtin %}
+          <details class="confirm">
+            <summary class="button small danger">Smazat</summary>
+            <div>
+              <form method="post" action="{{ url }}/delete">
+                <p>Smazat „{{ t.name }}“?
+                  {% if t.usage %}Odebere se z {{ plural(t.usage, 'střihu', 'střihů', 'střihů') }}
+                  (včetně koše).{% else %}Nepoužívá ji žádný střih.{% endif %}</p>
+                <button type="submit" class="danger">Smazat</button>
+              </form>
+            </div>
+          </details>
+          {% endif %}
+        </div></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="muted">Seznam je prázdný. Přidejte první položku výše.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

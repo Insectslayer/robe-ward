@@ -1,0 +1,48 @@
+{# Shared pieces of the Settings → Lists pages. #}
+
+{% macro tabs_nav(tabs, current) %}
+<nav class="tabs" aria-label="Seznamy">
+  {% for key, label, url in tabs %}
+  <a href="{{ url }}" {% if key == current %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{# Color picker: each swatch is a submit button, so one click saves without JS. #}
+{% macro color_picker(url, current, colors, hidden={}, mixed=false, label="Barva") %}
+<details class="colorpick">
+  <summary class="button small" title="{{ label }}">
+    <span class="swatch{% if current %} color--{{ current }}{% else %} none{% endif %}"></span>
+    {{ label }}{% if mixed %} (různé){% endif %}
+  </summary>
+  <form method="post" action="{{ url }}" class="swatches colorpick-panel">
+    <input type="hidden" name="action" value="color">
+    {% for name, value in hidden.items() %}
+    <input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}
+    <button type="submit" name="color" value="" class="swatch-btn" title="Bez barvy"
+            aria-pressed="{{ 'true' if not current and not mixed else 'false' }}">
+      <span class="swatch none"></span><span class="hidden">Bez barvy</span>
+    </button>
+    {% for c in colors %}
+    <button type="submit" name="color" value="{{ c.slug }}" class="swatch-btn" title="{{ c.name }}"
+            aria-pressed="{{ 'true' if c.slug == current else 'false' }}">
+      <span class="swatch color--{{ c.slug }}"></span><span class="hidden">{{ c.name }}</span>
+    </button>
+    {% endfor %}
+  </form>
+</details>
+{% endmacro %}
+
+{% macro move_buttons(url, first, last) %}
+<form method="post" action="{{ url }}" class="move">
+  <button type="submit" name="action" value="up" class="small" title="Posunout výš"
+          aria-label="Posunout výš" {% if first %}disabled{% endif %}>↑</button>
+  <button type="submit" name="action" value="down" class="small" title="Posunout níž"
+          aria-label="Posunout níž" {% if last %}disabled{% endif %}>↓</button>
+</form>
+{% endmacro %}
+
+{% macro error_text(error, key) %}
+{% if error.key == key %}<div class="error-text" role="alert">{{ error.message }}</div>{% endif %}
+{% endmacro %}

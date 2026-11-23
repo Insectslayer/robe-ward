@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "settings/_macros.html" import tabs_nav, color_picker, move_buttons, error_text %}
+{% set section = 'settings' %}
+{% block title %}Velikosti · Nastavení{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/settings.css?v={{ version }}">
+{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Nastavení → Seznamy</h1></div>
+{{ tabs_nav(tabs, current) }}
+
+<p class="wf-note">Soustava velikostí = skupina velikostí (EU, Mezinárodní, …). Novou soustavu
+  vytvoříte dole přidáním velikostí pod novým názvem; zmizí smazáním poslední velikosti. Počty
+  zahrnují i střihy v koši.</p>
+
+{% for g in systems %}
+{% set anchor = 'k' ~ (g.sizes | map(attribute='id') | min) %}
+<section class="panel system stack" id="{{ anchor }}">
+  <div class="toolbar">
+    <h2>{{ g.kind }}</h2>
+    <span class="muted">{{ plural(g.sizes | length, 'velikost', 'velikosti', 'velikostí') }} ·
+      použito u {{ plural(g.usage, 'střihu', 'střihů', 'střihů') }}</span>
+  </div>
+  <div class="toolbar">
+    <form method="post" action="/settings/sizes/system" class="rename">
+      <input type="hidden" name="kind" value="{{ g.kind }}">
+      <input type="hidden" name="action" value="rename">
+      <input type="text" name="name" aria-label="Název soustavy" maxlength="50" required
+             value="{{ error.value if error.key == 'system-#' ~ anchor and error.value else g.kind }}">
+      <button type="submit" class="small">Přejmenovat soustavu</button>
+    </form>
+    {{ color_picker('/settings/sizes/system', g.color, colors, {'kind': g.kind}, g.mixed,
+                    'Barva pro celou soustavu') }}
+  </div>
+  {{ error_text(error, 'system-#' ~ anchor) }}
+
+  <table class="vocab">
+    <thead>
+      <tr><th>Pořadí</th><th>Velikost</th><th>Barva</th><th>Použito</th><th>Akce</th></tr>
+    </thead>
+    <tbody>
+      {% for s in g.sizes %}
+      {% set url = '/settings/sizes/' ~ s.id %}
+      {% set key = 'size-' ~ s.id %}
+      <tr id="s{{ s.id }}" {% if s.is_hidden %}class="is-hidden"{% endif %}>
+        <td>{{ move_buttons(url, loop.first, loop.last) }}</td>
+        <td>
+          <form method="post" action="{{ url }}" class="rename">
+            <input type="hidden" name="action" value="rename">
+            <input type="text" name="name" aria-label="Velikost" maxlength="30" required class="short"
+                   value="{{ error.value if error.key == key and error.value else s.label }}">
+            <button type="submit" class="small">Přejmenovat</button>
+            <span class="chip{% if s.color %} color--{{ s.color }}{% endif %}">{{ s.label }}</span>
+            {% if s.is_hidden %}<span class="badge">skrytá</span>{% endif %}
+          </form>
+          {{ error_text(error, key) }}
+        </td>
+        <td>{{ color_picker(url, s.color, colors) }}</td>
+        <td class="nowrap">{{ plural(s.usage, 'střih', 'střihy', 'střihů') }}</td>
+        <td><div class="row-actions">
+          <form method="post" action="{{ url }}" class="inline">
+            {% if s.is_hidden %}
+            <button type="submit" name="action" value="show" class="small">Zobrazit</button>
+            {% else %}
+            <button type="submit" name="action" value="hide" class="small">Skrýt</button>
+            {% endif %}
+          </form>
+          {% if s.usage %}
+          <details class="confirm">
+            <summary class="button small danger">Smazat</summary>
+            <div>
+              <form method="post" action="{{ url }}/delete">
+                <p>Velikost {{ g.kind }} {{ s.label }} má {{ plural(s.usage, 'střih', 'střihy', 'střihů') }}
+                  (včetně koše). Smazáním se z nich odebere.</p>
+                <button type="submit" class="danger">Smazat</button>
+              </form>
+            </div>
+          </details>
+          {% else %}
+          <form method="post" action="{{ url }}/delete" class="inline">
+            <button type="submit" class="small danger">Smazat</button>
+          </form>
+          {% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <form method="post" action="/settings/sizes" class="toolbar add-form">
+    <input type="hidden" name="kind" value="{{ g.kind }}">
+    <input type="hidden" name="form_key" value="add-{{ anchor }}">
+    <label for="add-{{ anchor }}">Přidat velikosti</label>
+    <input type="text" id="add-{{ anchor }}" name="labels" placeholder="např. 68, 70, 72" required
+           value="{{ error.value if error.key == 'add-' ~ anchor else '' }}">
+    <button type="submit">Přidat na konec</button>
+  </form>
+  {{ error_text(error, 'add-' ~ anchor) }}
+</section>
+{% endfor %}
+
+<section class="panel grey stack" id="new-system">
+  <h2>Nová soustava</h2>
+  <form method="post" action="/settings/sizes" class="stack">
+    <div class="field">
+      <label for="new-kind">Název soustavy</label>
+      <input type="text" id="new-kind" name="kind" maxlength="50" required placeholder="např. Named"
+             value="{{ error.kind if error.key == 'new' else '' }}">
+    </div>
+    <div class="field">
+      <label for="new-labels">Velikosti (oddělené čárkou, v pořadí)</label>
+      <input type="text" id="new-labels" name="labels" required placeholder="např. 0, 2, 4, 6, 8"
+             value="{{ error.value if error.key == 'new' else '' }}">
+    </div>
+    {{ error_text(error, 'new') }}
+    <button type="submit" class="primary">Vytvořit soustavu</button>
+  </form>
+  <p class="wf-note">Zadáte-li název existující soustavy, velikosti se do ní přidají.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,39 @@
+/* Library page (docs/SPEC.md §6.1). Wireframe styles on top of app.css. */
+
+.lib-tools { flex: 1; justify-content: flex-end; }
+.lib-tools .lib-search { flex: 1 1 18rem; max-width: 36rem; width: auto; }
+.lib-tools label.check select { width: auto; }
+
+.filters-title { margin: 0; font-size: 1rem; }
+.facet { margin: 0; padding: .5rem .7rem .7rem; background: var(--bg); }
+.facet legend { font-size: .9rem; }
+.facet label.check { margin: .1rem .6rem .1rem 0; }
+.facet-list { display: flex; flex-direction: column; gap: .1rem; margin-top: .3rem; }
+.facet-entry .chip { white-space: normal; }
+.size-list { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.size-list > div { flex-basis: 100%; }
+
+/* Filter drawer: on narrow screens collapsed until "Filtry" is pressed (JS only; without JS
+   the panel always shows). */
+.filter-toggle { display: none; }
+@media (max-width: 800px) {
+  .filter-toggle { display: inline-flex; }
+  .lib-filters.collapsed { display: none; }
+}
+
+/* Selection mode: checkboxes on cards only while selecting. */
+.library .card .select { display: none; z-index: 1; }
+.library.selecting .card .select { display: block; }
+.library .card .select input { width: 1.1rem; height: 1.1rem; margin: 0; }
+.library .card .fav { z-index: 1; }
+.card .cover { text-decoration: none; }
+
+.bulkbar { position: sticky; top: 0; z-index: 5; margin-bottom: 1rem; box-shadow: 0 2px 6px rgba(0, 0, 0, .12); }
+.tagpick { position: relative; }
+.tagpick > summary { list-style: none; }
+.tagpick > summary::-webkit-details-marker { display: none; }
+.tagpick-panel { position: absolute; z-index: 6; top: 2.4rem; left: 0; width: min(36rem, 90vw);
+  max-height: 60vh; overflow-y: auto; box-shadow: 0 4px 12px rgba(0, 0, 0, .18); }
+
+.results-head { min-height: 1.4rem; margin-bottom: .5rem; }
+.more { grid-column: 1 / -1; display: flex; gap: .8rem; align-items: center; justify-content: center; padding: 1rem; }

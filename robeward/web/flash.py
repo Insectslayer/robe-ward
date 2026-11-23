@@ -20,6 +20,10 @@ MESSAGES: dict[str, tuple[str, tuple[str, str] | None]] = {
     "restored": ("Střih byl obnoven.", None),
     "purged": ("Střih byl trvale smazán.", None),
     "trash_emptied": ("Koš byl vysypán.", None),
+    # Library multi-select: the id is the shared deleted_at of the batch, as epoch seconds.
+    "trashed_selection": ("Vybrané střihy byly přesunuty do koše.",
+                          ("Vrátit zpět", "/patterns/bulk/undo/{id}")),
+    "restored_many": ("Střihy byly obnoveny.", None),
 }
 
 
