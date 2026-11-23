@@ -933,3 +933,9 @@ internet access and stitched PDFs flow back into the library.
 - **Layout of the app:** how are the elements distributed and how do they work; a wireframe demo
 - **End-to-end scenarios:** write `docs/E2E.md` (§12) once the layout is settled, since the steps
   name concrete UI elements.
+- **Remove sizes from full-text search:** drop `size_labels` from `patterns_fts` (§5.5); sizes
+  are found with the size filter only.
+- **Simplify how cover images are handled:** the cover (§5.6) and its UI in Add/Edit and bulk
+  import (§6.4, §6.5, "Jen jako náhled") are too complex; find a simpler model.
+- **All tags apply logical OR:** in the library filters, general tags currently combine with AND
+  (§6.1); make every tag facet combine its values with OR.
