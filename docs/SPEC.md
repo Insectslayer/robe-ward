@@ -107,8 +107,9 @@ Defaults come from `platformdirs`; all paths are overridable in the config.
 - When a file is **added**, the source is **copied** into the library unchanged. The original is
   never touched. The only exception is the cover, which the app generates as WebP (§5.6).
 - Writes are atomic: copy to a temp file in the same directory, `fsync`, rename.
-- A SHA-256 of each file is stored. If an added file's hash already exists, the UI warns and offers
-  to add it anyway or skip. Covers are not checked.
+- A SHA-256 of each file is stored. If an added file's hash already exists, the UI shows a warning
+  with a link to the pattern that has it; the user removes the file if it isn't wanted (there are
+  no extra "add anyway / skip" buttons). Covers are not checked.
 - The extension of the stored file (chosen by the app from the detected content, not taken from the
   upload) tells PDFs, images and text files apart; there is no separate media-type column.
 
@@ -373,17 +374,26 @@ In the Czech UI the cover is called **náhled**.
   - Tags (multi-select; AND, since general tags are usually refinements).
   - **Size:** pick a size system and one or more sizes → patterns that include any of them.
   - Made / not made, favorites only.
-  - The garment type, audience and tag facets list only entries in use by active patterns (plus
-    any that are selected), each with its usage count; hidden entries are not offered.
+  - The facets list only entries in use by active patterns (plus any that are selected); hidden
+    entries are not offered. Each entry shows its count: without filters the number of active
+    patterns that have it; with filters (search included) two numbers, `shown (total)` — the
+    patterns among those currently shown, then all active patterns in parentheses. The results
+    header shows the pattern count the same way, e.g. "5 střihů (16)".
+  - The sidebar is refreshed together with the results, so its counts and ticks stay current.
+- **Active filters** are shown as chips above the grid (search text, status, each tag, the size
+  system or each size), each with a × that removes just that filter; with two or more chips a
+  **Zrušit vše** link clears them all.
 - **Sort:** recently added (default), name, recently updated. Search results follow the chosen sort
   too; there is no relevance ranking.
 - Quick toggle of favorite directly on the card (htmx `POST`, swaps the badge).
 - **Multi-select:** a **Vybrat** button switches the grid to selection mode with a checkbox on each
-  card, plus **Vybrat vše (N)**, which selects every pattern matching the current search and filters
-  (not only the loaded cards). An action bar applies to the selection:
+  card; a click anywhere on a card (except its favorite star) selects or deselects it. **Vybrat vše
+  (N)** selects every pattern matching the current search and filters (not only the loaded cards).
+  An action bar applies to the selection:
   - add or remove tags of any kind (garment type, audience, fabric, general);
   - mark as made / not made, favorite / not favorite;
-  - move to the trash, with an **Undo** that restores all of them (§6.8).
+  - move to the trash, after an inline confirmation ("Opravdu přesunout 5 střihů do koše?"), with
+    an **Undo** that restores all of them (§6.8).
 
   Each changed pattern gets a new `updated_at` and is re-indexed. Changing the search or filters
   clears the selection.
@@ -610,8 +620,9 @@ Ward. (Several files for one pattern are added with the Add form, §6.4.)
   checks every size in between, then untick individual sizes if needed. "Add size system…" also
   allows creating a new custom system with its sizes inline.
 - **Materials:** fabric tags, fabric notes (Markdown, same editor as Notes) and hardware (free text).
-- **Files:** add files, remove a file (removing it deletes the stored file after confirmation),
-  change kind/label. The kind selector doesn't offer `cover`; the cover has its own section.
+- **Files:** add files, remove a file, change kind/label. Removing needs no confirmation: the file
+  is marked as removed with a **Vrátit** (restore) option until the form is saved; the stored file
+  is deleted on save. The kind selector doesn't offer `cover`; the cover has its own section.
 - **Nahradit soubor** (replace file), e.g. for a corrected version from the designer: uploads a new
   file in place of an existing one, applied when the form is saved. The file keeps its id, kind and
   label; the old content is discarded (no versioning). The new file must be an accepted type for the
@@ -649,7 +660,9 @@ order.
 - Tag renames/merges/deletes re-index only the affected patterns; `updated_at` is not changed. The
   same applies to renaming or deleting sizes and size systems (§5.5).
 
-Sizes: the systems are listed with their sizes. Per system: **rename** (updates every size's
+Sizes: the systems are listed collapsed, one line each (name, counts, the first sizes); a click
+expands a system to its sizes, and after an action the edited system stays expanded (`?open=<kind>`
+in the redirect). Per system: **rename** (updates every size's
 `kind`) and **color for the whole system**. Per size: **rename**, **color**, **hide/show**,
 **reorder** within the system, and **delete**. Adding sizes takes a comma-separated list of labels;
 a new system is created by adding sizes under a new name. Deleting a size that is in use requires
@@ -939,3 +952,6 @@ internet access and stitched PDFs flow back into the library.
   import (§6.4, §6.5, "Jen jako náhled") are too complex; find a simpler model.
 - **All tags apply logical OR:** in the library filters, general tags currently combine with AND
   (§6.1); make every tag facet combine its values with OR.
+- **Bulk tag picker in the library:** the multi-select action bar has a **Štítky…** panel listing
+  every tag of every kind as checkboxes, used to add or remove tags on the selected patterns
+  (§6.1). Decide how it should work (e.g. search, creating a new tag, one kind at a time).
