@@ -37,3 +37,9 @@
 
 .results-head { min-height: 1.4rem; margin-bottom: .5rem; }
 .more { grid-column: 1 / -1; display: flex; gap: .8rem; align-items: center; justify-content: center; padding: 1rem; }
+
+/* Active filters above the grid; each chip removes its filter. */
+.active-filters { margin: .2rem 0 .8rem; align-items: center; }
+.chip.removable { text-decoration: none; cursor: pointer; }
+.chip.removable:hover { outline: 1px solid var(--line-strong); }
+.selecting .card { cursor: pointer; }

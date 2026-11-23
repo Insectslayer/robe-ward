@@ -35,7 +35,7 @@
   {% else %}
   <div class="cols">
     <aside class="lib-filters" :class="drawerClass" aria-label="Filtry">
-      {% include "partials/library_filters.html" %}
+      <div id="filters-wrap">{% include "partials/library_filters.html" %}</div>
     </aside>
 
     <section class="lib-main">

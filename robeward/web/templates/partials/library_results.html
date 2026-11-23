@@ -3,11 +3,26 @@
   the bulk form ("Vybrat vše") and the total for the Alpine component.
 #}
 <input type="hidden" name="query" value="{{ f.query() }}" form="bulk">
-<div id="results-meta" class="results-head" data-total="{{ total }}">
-  {% if not library_empty and total %}
-  <span class="muted">{{ plural(total, 'střih', 'střihy', 'střihů') }}</span>
+<div id="results-meta" class="results-head" data-total="{{ total }}" data-q="{{ f.q }}"
+     data-sys="{{ f.sys }}">
+  {% if not library_empty %}
+  <span class="muted">{{ plural(total, 'střih', 'střihy', 'střihů') }}{% if f.active %}
+    <span title="celkem v knihovně">({{ library_total }})</span>{% endif %}</span>
   {% endif %}
 </div>
+
+{% if chips %}
+<div class="chips active-filters" aria-label="Použité filtry">
+  {% for c in chips %}
+  <a class="chip removable{% if c.color %} color--{{ c.color }}{% endif %}" href="{{ c.url }}"
+     hx-get="{{ c.url }}" hx-target="#results" title="Odebrat filtr">
+    <span class="muted">{{ c.label }}:</span> {{ c.text }} <span aria-hidden="true">×</span>
+    <span class="hidden">odebrat</span>
+  </a>
+  {% endfor %}
+  {% if chips | length > 1 %}<a class="small" href="/" hx-get="/" hx-target="#results">Zrušit vše</a>{% endif %}
+</div>
+{% endif %}
 
 {% if library_empty %}
 <div class="empty">
@@ -25,4 +40,9 @@
 <div class="grid" id="grid">
   {% include "partials/library_page.html" %}
 </div>
+{% endif %}
+
+{% if oob %}
+{# htmx: refresh the sidebar (counts, checked entries) together with the results. #}
+<div id="filters-wrap" hx-swap-oob="true">{% include "partials/library_filters.html" %}</div>
 {% endif %}

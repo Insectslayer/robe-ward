@@ -1,3 +1,8 @@
+{# Count next to a filter entry: all patterns, or "shown (all)" while filters are active. #}
+{% macro facet_count(e) %}
+{% if f.active %}<span class="muted small" title="zobrazené (celkem v knihovně)">{{ e.shown }} ({{ e.n }})</span>
+{% else %}<span class="muted small" title="celkem v knihovně">{{ e.n }}</span>{% endif %}
+{% endmacro %}
 {#
   Library filter sidebar (SPEC §6.1). The form submits by GET to "/" (works without JS); with
   htmx every change reloads only #results and the server pushes the canonical URL.
@@ -28,7 +33,7 @@
       <label class="check facet-entry">
         <input type="checkbox" name="{{ facet.param }}" value="{{ t.id }}" {% if t.checked %}checked{% endif %}>
         <span class="chip{% if t.color %} color--{{ t.color }}{% endif %}">{{ t.name }}</span>
-        <span class="muted small">{{ t.n }}</span>
+        {{ facet_count(t) }}
       </label>
       {% endfor %}
     </div>
@@ -52,7 +57,7 @@
       <label class="check facet-entry">
         <input type="checkbox" name="size" value="{{ size.id }}" {% if size.checked %}checked{% endif %}>
         <span class="chip{% if size.color %} color--{{ size.color }}{% endif %}">{{ size.label }}</span>
-        <span class="muted small">{{ size.n }}</span>
+        {{ facet_count(size) }}
       </label>
       {% endfor %}
     </div>
@@ -64,6 +69,6 @@
 
   <noscript><button type="submit" class="primary">Filtrovat</button></noscript>
   <p class="wf-note">V rámci jednoho filtru stačí kterákoli hodnota (NEBO), u Štítků musí platit
-    všechny (A). Filtry mezi sebou platí zároveň. Čísla = počet střihů v knihovně (bez koše),
-    nezávisle na ostatních filtrech. Skryté položky se nenabízejí.</p>
+    všechny (A). Filtry mezi sebou platí zároveň. Čísla: bez filtrů počet střihů v knihovně (bez
+    koše); s filtry „zobrazené (celkem)“. Skryté položky se nenabízejí.</p>
 </form>

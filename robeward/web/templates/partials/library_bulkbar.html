@@ -42,9 +42,15 @@
           vybraným střihům. Nové štítky se zakládají v Nastavení → Seznamy.</p>
       </div>
     </details>
-    <button type="submit" name="action" value="trash" class="danger right" :disabled="noSelection">Přesunout do koše</button>
+    <details class="confirm right" x-show="hasSelection">
+      <summary class="button danger">Přesunout do koše…</summary>
+      <div>
+        <p x-text="trashConfirmText"></p>
+        <button type="submit" name="action" value="trash" class="danger">Ano, přesunout do koše</button>
+      </div>
+    </details>
   </div>
   <p class="wf-note">„Vybrat vše“ vybere všechny střihy odpovídající hledání a filtrům, i ty ještě
-    nenačtené. Změna hledání nebo filtrů výběr zruší. Přesun do koše jde vrátit tlačítkem „Vrátit
-    zpět“ ve zprávě nahoře.</p>
+    nenačtené. V režimu výběru vybírá klepnutí kamkoli na kartu. Změna hledání nebo filtrů výběr
+    zruší. Přesun do koše se potvrzuje a jde vrátit tlačítkem „Vrátit zpět“ ve zprávě nahoře.</p>
 </form>

@@ -42,6 +42,8 @@
       const sysSelect = this.$root.querySelector('select[name="sys"]');
       if (sysSelect) this.sys = sysSelect.value;
       document.body.addEventListener("htmx:afterSettle", (event) => this.afterSettle(event));
+      // Selection mode: a click anywhere on a card (except the favorite star) selects it.
+      this.$root.addEventListener("click", (event) => this.cardClick(event), true);
     },
 
     // --- bindings ---------------------------------------------------------------------------
@@ -56,6 +58,13 @@
     },
     get noSelection() {
       return this.count === 0;
+    },
+    get hasSelection() {
+      return this.count > 0;
+    },
+    get trashConfirmText() {
+      return "Opravdu přesunout " + RW.plural(this.count, "střih", "střihy", "střihů") +
+        " do koše?";
     },
     get noTags() {
       return this.count === 0 || this.tagCount === 0;
@@ -111,6 +120,18 @@
       this.recount();
     },
 
+    cardClick(event) {
+      if (!this.selecting) return;
+      const card = event.target.closest(".card");
+      if (!card || event.target.closest(".fav")) return;
+      const box = card.querySelector('input[name="ids"]');
+      if (!box || event.target === box) return; // the checkbox toggles itself
+      event.preventDefault();
+      event.stopPropagation();
+      box.checked = !box.checked;
+      box.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+
     onChange(event) {
       const el = event.target;
       if (el.name === "ids" && el.form && el.form.id === "bulk") {
@@ -131,6 +152,7 @@
         // New search or filters: the old selection no longer applies.
         this.readTotal();
         this.clearSelection();
+        this.syncControls();
       } else if (this.allMode) {
         // Next page loaded by infinite scroll: new cards are part of "all matching".
         for (const box of cardBoxes()) {
@@ -141,6 +163,16 @@
     },
 
     // --- filters ----------------------------------------------------------------------------
+    // After a filter chip was removed: the search box (outside the swapped sidebar) and the
+    // size-system state must follow the server's view of the filters.
+    syncControls() {
+      const meta = document.getElementById("results-meta");
+      if (!meta) return;
+      const search = document.getElementById("q");
+      if (search && document.activeElement !== search) search.value = meta.dataset.q || "";
+      this.sys = meta.dataset.sys || "";
+    },
+
     sysChanged(event) {
       this.sys = event.target.value;
       // Sizes of other systems no longer apply (runs before htmx sends the form).

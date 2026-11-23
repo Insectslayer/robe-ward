@@ -72,7 +72,9 @@ def test_full_page_and_partial(client, lib):
     assert f'src="/patterns/{ella}/cover.webp?w=320" loading="lazy"' in resp.text
     assert f'action="/patterns/{ella}/favorite"' in resp.text
     part = client.get("/?q=ella", headers=HX)
-    assert "<html" not in part.text and 'id="filters"' not in part.text
+    assert "<html" not in part.text
+    # The sidebar comes along out of band, so counts and checked entries stay current.
+    assert '<div id="filters-wrap" hx-swap-oob="true">' in part.text
     assert part.headers["hx-push-url"] == "/?q=ella"
     assert names(part.text) == ["Šaty Ella"]
     # Back/Forward reloads ask for the full page.
@@ -176,8 +178,8 @@ def test_facets_counts_exclude_trash_and_hidden(client, conn, lib):
     patterns.trash(conn, lib["Cora"])
     html = client.get("/").text
     facet = html[html.index("Typ oděvu"):html.index("Pro koho")]
-    assert re.search(r"Šaty</span>\s*<span class=\"muted small\">1</span>", facet)
-    assert re.search(r"Top</span>\s*<span class=\"muted small\">1</span>", facet)
+    assert re.search(r"Šaty</span>\s*<span class=\"muted small\"[^>]*>1</span>", facet)
+    assert re.search(r"Top</span>\s*<span class=\"muted small\"[^>]*>1</span>", facet)
     assert "Sukně" not in facet  # unused
     assert "Dětské" not in html[html.index('name="sys"'):html.index("</select>",
                                                                         html.index('name="sys"'))]
@@ -281,3 +283,29 @@ def test_filters_parse_canonical(conn, lib):
         f"q=%20a%20%20b&gt={dress}&gt=x&made=2&sort=nope&page=-3&fav=1"))
     assert f.query() == f"q=a+b&gt={dress}&fav=1"
     assert f.page == 1 and f.sort == "added" and f.active == 3
+
+
+def test_counts_shown_and_total_with_filters(client, conn, lib):
+    html = client.get("/").text
+    assert "(4)" not in html  # no filters: one number
+    ella_tag = tag(conn, "garment_type", "Šaty")
+    html = client.get(f"/?gt={ella_tag}").text
+    start = html.index('id="results-meta"')
+    head = html[start:html.index("</div>", start)]
+    assert "(4)" in head  # shown (total in the library)
+    facet = html[html.index("Typ oděvu"):html.index("Pro koho")]
+    # Šaty: Ella, Cora (both shown); Top: Chloe, Cora (only Cora shown); Košile: Hugo.
+    assert re.search(r"Šaty</span>\s*<span[^>]*>2 \(2\)</span>", facet)
+    assert re.search(r"Top</span>\s*<span[^>]*>1 \(2\)</span>", facet)
+    assert re.search(r"Košile</span>\s*<span[^>]*>0 \(1\)</span>", facet)
+
+
+def test_active_filter_chips_remove_one_filter(client, conn, lib):
+    saty = tag(conn, "garment_type", "Šaty")
+    html = client.get(f"/?q=ella&gt={saty}&fav=1").text
+    chips = html[html.index('class="chips active-filters"'):]
+    assert "„ella“" in chips and "Šaty" in chips and "Oblíbené" in chips
+    assert f'href="/?gt={saty}&amp;fav=1"' in chips  # removing the search keeps the rest
+    assert 'href="/?q=ella&amp;fav=1"' in chips
+    assert "Zrušit vše" in chips
+    assert "active-filters" not in client.get("/").text

@@ -12,6 +12,7 @@ needed) and the Undo posts that timestamp as epoch seconds to ``/patterns/bulk/u
 which restores exactly the patterns with that ``deleted_at``.
 """
 
+import copy
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -115,6 +116,23 @@ class Filters:
         query = self.query(page)
         return f"/?{query}" if query else "/"
 
+    def without(self, **remove) -> str:
+        """URL of these filters with one value removed, e.g. ``without(tag=("gt", 3))``."""
+        other = copy.deepcopy(self)
+        if "tag" in remove:
+            param, tag_id = remove["tag"]
+            other.tags[param] = [i for i in other.tags[param] if i != tag_id]
+        if "size" in remove:
+            other.size = [i for i in other.size if i != remove["size"]]
+        if remove.get("sys"):
+            other.sys, other.size = "", []
+        for name in ("q", "made"):
+            if remove.get(name):
+                setattr(other, name, "")
+        if remove.get("fav"):
+            other.fav = False
+        return other.url()
+
     def where(self) -> tuple[str, list]:
         clauses = ["p.deleted_at IS NULL"]
         params: list = []
@@ -187,8 +205,23 @@ def cards(conn: sqlite3.Connection, f: Filters, first_page: int, last_page: int
 # --- facets -------------------------------------------------------------------------------------
 
 
-def tag_facet(conn: sqlite3.Connection, kind: str, selected: list[int]) -> list[dict]:
-    """Visible tags used by active patterns, plus the selected ones; with usage counts."""
+def _shown_counts(conn: sqlite3.Connection, f: Filters, table: str, column: str
+                  ) -> dict[int, int]:
+    """Per tag/size id: how many patterns matching the current filters have it."""
+    where, params = f.where()
+    rows = conn.execute(
+        f"SELECT x.{column}, count(*) FROM {table} x WHERE x.pattern_id IN "
+        f"(SELECT p.id FROM patterns p WHERE {where}) GROUP BY x.{column}", params)
+    return {r[0]: r[1] for r in rows}
+
+
+def tag_facet(conn: sqlite3.Connection, kind: str, selected: list[int],
+              shown: dict[int, int] | None = None) -> list[dict]:
+    """Visible tags used by active patterns, plus the selected ones; with usage counts.
+
+    ``n`` counts all active patterns; ``shown`` (when filters are active) only those matching
+    the current filters.
+    """
     marks = ",".join("?" * len(selected)) or "NULL"
     rows = conn.execute(
         f"""
@@ -204,10 +237,12 @@ def tag_facet(conn: sqlite3.Connection, kind: str, selected: list[int]) -> list[
         [kind, *selected],
     )
     chosen = set(selected)
-    return [dict(r, checked=r["id"] in chosen) for r in rows]
+    shown = shown or {}
+    return [dict(r, checked=r["id"] in chosen, shown=shown.get(r["id"], 0)) for r in rows]
 
 
-def size_facet(conn: sqlite3.Connection, f: Filters) -> list[dict]:
+def size_facet(conn: sqlite3.Connection, f: Filters, shown: dict[int, int] | None = None
+               ) -> list[dict]:
     """Systems with their visible sizes used by active patterns (plus selected), with counts."""
     marks = ",".join("?" * len(f.size)) or "NULL"
     rows = conn.execute(
@@ -224,10 +259,12 @@ def size_facet(conn: sqlite3.Connection, f: Filters) -> list[dict]:
     )
     systems: list[dict] = []
     chosen = set(f.size)
+    shown = shown or {}
     for row in rows:
         if not systems or systems[-1]["kind"] != row["kind"]:
             systems.append({"kind": row["kind"], "sizes": []})
-        systems[-1]["sizes"].append(dict(row, checked=row["id"] in chosen))
+        systems[-1]["sizes"].append(dict(row, checked=row["id"] in chosen,
+                                         shown=shown.get(row["id"], 0)))
     if f.sys and f.sys not in [s["kind"] for s in systems]:
         systems.append({"kind": f.sys, "sizes": []})
     return systems
@@ -246,6 +283,51 @@ def _results_context(conn: sqlite3.Connection, f: Filters, first_page: int) -> d
     }
 
 
+def _filters_context(conn: sqlite3.Connection, f: Filters) -> dict:
+    """Sidebar facets, active-filter chips and counts for the results header."""
+    tag_shown = _shown_counts(conn, f, "pattern_tags", "tag_id") if f.active else None
+    size_shown = _shown_counts(conn, f, "pattern_sizes", "size_id") if f.active else None
+    facets = [{"param": param, "label": FACET_LABELS[param],
+               "entries": tag_facet(conn, kind, f.tags[param], tag_shown)}
+              for param, kind in {**OR_FACETS, "tag": "general"}.items()]
+    systems = size_facet(conn, f, size_shown)
+    return {
+        "total": count(conn, f),
+        "library_total": conn.execute(
+            "SELECT count(*) FROM patterns WHERE deleted_at IS NULL").fetchone()[0],
+        "facets": facets,
+        "size_systems": systems,
+        "chips": active_chips(f, facets, systems),
+    }
+
+
+def active_chips(f: Filters, facets: list[dict], systems: list[dict]) -> list[dict]:
+    """Chips for the active filters above the grid, each with the URL that removes it."""
+    chips: list[dict] = []
+    if f.q:
+        chips.append({"label": "Hledat", "text": f"„{f.q}“", "url": f.without(q=True)})
+    if f.made:
+        chips.append({"label": "Stav", "text": "Ušité" if f.made == "1" else "Neušité",
+                      "url": f.without(made=True)})
+    if f.fav:
+        chips.append({"label": "Stav", "text": "Oblíbené", "url": f.without(fav=True)})
+    for facet in facets:
+        for t in facet["entries"]:
+            if t["checked"]:
+                chips.append({"label": facet["label"], "text": t["name"], "color": t["color"],
+                              "url": f.without(tag=(facet["param"], t["id"]))})
+    if f.sys:
+        sizes = [s for system in systems if system["kind"] == f.sys
+                 for s in system["sizes"] if s["checked"]]
+        if not sizes:
+            chips.append({"label": "Velikost", "text": f"{f.sys} (jakákoli)",
+                          "url": f.without(sys=True)})
+        for s in sizes:
+            chips.append({"label": "Velikost", "text": f"{f.sys} {s['label']}",
+                          "color": s["color"], "url": f.without(size=s["id"])})
+    return chips
+
+
 @router.get("/")
 def library(request: Request, conn: DbConn):
     f = Filters.parse(conn, request.query_params)
@@ -256,19 +338,15 @@ def library(request: Request, conn: DbConn):
             return render(request, "partials/library_page.html",
                           _results_context(conn, f, f.page))
         ctx = _results_context(conn, f, 1)
-        ctx.update(total=count(conn, f), library_empty=_library_empty(conn))
+        # The sidebar (counts, checked entries) is refreshed out of band with the results.
+        ctx.update(_filters_context(conn, f), library_empty=_library_empty(conn), oob=True)
         return render(request, "partials/library_results.html", ctx,
                       headers={"HX-Push-Url": f.url()})
     ctx = _results_context(conn, f, 1)
-    library_empty = _library_empty(conn)
     ctx.update(
-        total=count(conn, f),
-        library_empty=library_empty,
+        _filters_context(conn, f),
+        library_empty=_library_empty(conn),
         sorts={key: label for key, (label, _) in SORTS.items()},
-        facets=[{"param": param, "label": FACET_LABELS[param],
-                 "entries": tag_facet(conn, kind, f.tags[param])}
-                for param, kind in {**OR_FACETS, "tag": "general"}.items()],
-        size_systems=size_facet(conn, f),
         bulk_tags={kind: tags_model.list_tags(conn, kind) for kind in tags_model.TAG_KINDS},
     )
     return render(request, "library.html", ctx)
