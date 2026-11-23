@@ -8,6 +8,7 @@ inline ``<details>`` panels.
 
 import sqlite3
 from typing import Annotated
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -150,14 +151,25 @@ def tag_delete(kind: str, tag_id: int, request: Request, conn: DbConn):
 
 
 def _render_sizes(request: Request, conn: sqlite3.Connection, error: dict | None = None,
-                  status_code: int = 200):
+                  status_code: int = 200, open_kind: str | None = None):
+    """Size systems are collapsed; ``?open=<kind>`` (or ``open_kind``) expands one of them."""
     return render(request, "settings/sizes.html", {
         "tabs": TABS,
         "current": "sizes",
         "systems": vocab_admin.list_systems(conn),
         "colors": vocab_admin.colors(conn),
         "error": error or {},
+        "open_kind": open_kind if open_kind is not None else request.query_params.get("open"),
     }, status_code=status_code)
+
+
+def _sizes_url(kind: str, anchor: str) -> str:
+    """Back to the sizes page with ``kind``'s system expanded, scrolled to ``anchor``."""
+    return f"/settings/sizes?{urlencode({'open': kind})}{anchor}"
+
+
+def _kind_of(conn: sqlite3.Connection, size_id: int) -> str:
+    return conn.execute("SELECT kind FROM sizes WHERE id = ?", (size_id,)).fetchone()[0]
 
 
 def _system_anchor(conn: sqlite3.Connection, kind: str) -> str:
@@ -179,8 +191,8 @@ def size_add(request: Request, conn: DbConn, kind: Text = "", labels: Text = "",
     except ValidationError as exc:
         key = form_key if form_key.startswith("add-") else "new"
         return _render_sizes(request, conn, {"key": key, "message": _error_message(exc),
-                                             "kind": kind, "value": labels}, 400)
-    return _saved(f"/settings/sizes#s{new_ids[0]}")
+                                             "kind": kind, "value": labels}, 400, open_kind=kind)
+    return _saved(_sizes_url(_kind_of(conn, new_ids[0]), f"#s{new_ids[0]}"))
 
 
 @router.post("/settings/sizes/system")
@@ -198,8 +210,10 @@ def system_action(request: Request, conn: DbConn, kind: Text = "", action: Text 
             vocab_admin.set_system_color(conn, kind, color or None)
     except ValidationError as exc:
         return _render_sizes(request, conn, {"key": f"system-{anchor}",
-                                             "message": _error_message(exc), "value": name}, 400)
-    return _saved(f"/settings/sizes{anchor}")
+                                             "message": _error_message(exc), "value": name}, 400,
+                             open_kind=kind)
+    new_kind = name.strip() if action == "rename" else kind
+    return _saved(_sizes_url(new_kind, _system_anchor(conn, new_kind) or anchor))
 
 
 def _size_or_404(conn: sqlite3.Connection, size_id: int) -> None:
@@ -224,13 +238,15 @@ def size_action(size_id: int, request: Request, conn: DbConn, action: Text = "",
             vocab_admin.move_size(conn, size_id, action)
     except ValidationError as exc:
         return _render_sizes(request, conn, {"key": f"size-{size_id}",
-                                             "message": _error_message(exc), "value": name}, 400)
-    return _saved(f"/settings/sizes#s{size_id}")
+                                             "message": _error_message(exc), "value": name}, 400,
+                             open_kind=_kind_of(conn, size_id))
+    return _saved(_sizes_url(_kind_of(conn, size_id), f"#s{size_id}"))
 
 
 @router.post("/settings/sizes/{size_id}/delete")
 def size_delete(size_id: int, conn: DbConn):
     _size_or_404(conn, size_id)
-    kind = conn.execute("SELECT kind FROM sizes WHERE id = ?", (size_id,)).fetchone()[0]
+    kind = _kind_of(conn, size_id)
     vocab_admin.delete_size(conn, size_id)
-    return _saved(f"/settings/sizes{_system_anchor(conn, kind)}")
+    anchor = _system_anchor(conn, kind)
+    return _saved(_sizes_url(kind, anchor) if anchor else "/settings/sizes")

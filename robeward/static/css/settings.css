@@ -32,3 +32,11 @@
 
 .system h2 { margin: 0; }
 .system { margin-bottom: 1rem; }
+
+/* Size systems collapse to one line (name, counts, first sizes). */
+details.system > summary { cursor: pointer; list-style: none; flex-wrap: wrap; }
+details.system > summary::-webkit-details-marker { display: none; }
+details.system > summary h2 { margin: 0; }
+details.system > summary h2::before { content: "▸ "; color: var(--muted); }
+details.system[open] > summary h2::before { content: "▾ "; }
+details.system[open] .system-preview { display: none; }

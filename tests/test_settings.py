@@ -1,3 +1,5 @@
+import re
+
 from robeward import search
 from robeward.models import patterns
 from robeward.models import tags as tags_model
@@ -130,7 +132,7 @@ def test_sizes_page_and_add(client, conn):
     assert "Mezinárodní" in page and "Barva pro celou soustavu" in page
     post(client, "/settings/sizes/system", kind="EU", action="color", color="teal")
     resp = post(client, "/settings/sizes", kind="EU", labels="68, 70", form_key="add-k1")
-    assert resp.status_code == 303 and resp.headers["location"].startswith("/settings/sizes#s")
+    assert resp.status_code == 303 and resp.headers["location"].startswith("/settings/sizes?open=")
     new = size_id(conn, "EU", "70")
     assert conn.execute("SELECT c.slug FROM sizes s JOIN colors c ON c.id = s.color_id "
                         "WHERE s.id = ?", (new,)).fetchone()[0] == "teal"
@@ -147,7 +149,7 @@ def test_system_rename(client, conn, config):
     pid = create_pattern(conn, config, "Ella", sizes={"UK": ["8", "10"]})
     before = patterns.get(conn, pid)["updated_at"]
     resp = post(client, "/settings/sizes/system", kind="UK", action="rename", name="Britské")
-    assert resp.status_code == 303 and resp.headers["location"].startswith("/settings/sizes#k")
+    assert resp.status_code == 303 and "#k" in resp.headers["location"]
     assert conn.execute("SELECT count(*) FROM sizes WHERE kind = 'Britské'").fetchone()[0] > 0
     assert found(conn, "britske") == [pid] and patterns.get(conn, pid)["updated_at"] == before
     resp = post(client, "/settings/sizes/system", kind="Britské", action="rename", name="eu")
@@ -178,3 +180,15 @@ def test_size_actions_and_delete_used(client, conn, config):
     assert conn.execute("SELECT 1 FROM sizes WHERE id = ?", (eu40,)).fetchone() is None
     assert found(conn, "41") == [] and found(conn, "42") == [pid]
     assert post(client, f"{url}/delete").status_code == 404
+
+
+def test_size_systems_are_collapsed_unless_opened(client):
+    html = client.get("/settings/sizes").text
+    assert '<details class="panel system stack"' in html
+    assert " open>" not in html.split('id="new-system"')[0]
+    html = client.get("/settings/sizes", params={"open": "EU"}).text
+    states = dict((name, bool(flag)) for flag, name in re.findall(
+        r'<details class="panel system stack" id="k\d+" ?(open)?>\s*<summary[^>]*>\s*'
+        r'<h2>([^<]+)</h2>', html))
+    assert states == {"Dětské": False, "EU": True, "Mezinárodní": False, "UK": False,
+                      "US": False}

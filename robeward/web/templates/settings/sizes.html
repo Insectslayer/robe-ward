@@ -11,16 +11,20 @@
 
 <p class="wf-note">Soustava velikostí = skupina velikostí (EU, Mezinárodní, …). Novou soustavu
   vytvoříte dole přidáním velikostí pod novým názvem; zmizí smazáním poslední velikosti. Počty
-  zahrnují i střihy v koši.</p>
+  zahrnují i střihy v koši. Soustavu rozbalíte klepnutím na její název.</p>
 
 {% for g in systems %}
 {% set anchor = 'k' ~ (g.sizes | map(attribute='id') | min) %}
-<section class="panel system stack" id="{{ anchor }}">
-  <div class="toolbar">
+<details class="panel system stack" id="{{ anchor }}" {% if open_kind == g.kind %}open{% endif %}>
+  <summary class="toolbar">
     <h2>{{ g.kind }}</h2>
     <span class="muted">{{ plural(g.sizes | length, 'velikost', 'velikosti', 'velikostí') }} ·
       použito u {{ plural(g.usage, 'střihu', 'střihů', 'střihů') }}</span>
-  </div>
+    <span class="chips system-preview">
+      {% for s in g.sizes[:12] %}<span class="chip{% if s.color %} color--{{ s.color }}{% endif %}">{{ s.label }}</span>{% endfor %}
+      {% if g.sizes | length > 12 %}<span class="muted">…</span>{% endif %}
+    </span>
+  </summary>
   <div class="toolbar">
     <form method="post" action="/settings/sizes/system" class="rename">
       <input type="hidden" name="kind" value="{{ g.kind }}">
@@ -96,7 +100,7 @@
     <button type="submit">Přidat na konec</button>
   </form>
   {{ error_text(error, 'add-' ~ anchor) }}
-</section>
+</details>
 {% endfor %}
 
 <section class="panel grey stack" id="new-system">
