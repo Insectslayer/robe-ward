@@ -1,9 +1,10 @@
 """Full-text search index (SPEC §5.5).
 
 ``patterns_fts`` is a contentless FTS5 table (rowid = pattern id) that app code keeps in sync:
-call ``index_pattern`` after every change of a pattern's text, tags or sizes, and
-``reindex_patterns`` for the patterns affected by a tag or size rename/merge/delete. Trashed
-patterns stay indexed (restoring needs no re-index); queries filter on ``deleted_at``.
+call ``index_pattern`` after every change of a pattern's text or tags, and ``reindex_patterns``
+for the patterns affected by a tag rename/merge/delete. Sizes aren't indexed; they have their own
+filter. Trashed patterns stay indexed (restoring needs no re-index); queries filter on
+``deleted_at``.
 
 Querying::
 
@@ -33,25 +34,6 @@ def tag_names(conn: sqlite3.Connection, pattern_id: int) -> str:
     return " ".join(r[0] for r in rows)
 
 
-def size_labels(conn: sqlite3.Connection, pattern_id: int) -> str:
-    """The pattern's sizes per system, e.g. "EU 34 36 38 Mezinárodní S M"."""
-    rows = conn.execute(
-        """
-        SELECT s.kind, s.label FROM pattern_sizes ps JOIN sizes s ON s.id = ps.size_id
-        WHERE ps.pattern_id = ? ORDER BY s.kind COLLATE LOCALE, s.sort_order, s.id
-        """,
-        (pattern_id,),
-    )
-    parts: list[str] = []
-    current = None
-    for kind, label in rows:
-        if kind != current:
-            parts.append(kind)
-            current = kind
-        parts.append(label)
-    return " ".join(parts)
-
-
 def index_pattern(conn: sqlite3.Connection, pattern_id: int) -> None:
     """(Re)write the index row of a pattern; removes it if the pattern doesn't exist."""
     with db.transaction(conn):
@@ -64,11 +46,11 @@ def index_pattern(conn: sqlite3.Connection, pattern_id: int) -> None:
         conn.execute(
             """
             INSERT INTO patterns_fts
-                (rowid, name, fabric_notes, hardware, notes, tag_names, size_labels)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+                (rowid, name, fabric_notes, hardware, notes, tag_names)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
             (pattern_id, row["name"], row["fabric_notes"] or "", row["hardware"] or "",
-             row["notes"] or "", tag_names(conn, pattern_id), size_labels(conn, pattern_id)),
+             row["notes"] or "", tag_names(conn, pattern_id)),
         )
 
 

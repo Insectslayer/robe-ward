@@ -156,7 +156,7 @@ Cascades only remove database rows: files on disk and the thumbnail cache are re
 | Index | Used by |
 |---|---|
 | `pattern_tags(tag_id)` | Tag filters, usage counts, re-indexing after tag changes, cascades when a tag is deleted. |
-| `pattern_sizes(size_id)` | The same for sizes. |
+| `pattern_sizes(size_id)` | Size filter, usage counts, cascades when a size is deleted. |
 | `pattern_files(pattern_id)` | Listing a pattern's files, cascades when a pattern is purged. |
 | `pattern_files(sha256)` | Duplicate check on upload. |
 
@@ -332,17 +332,12 @@ compared in Czech alphabetical order.
 ### 5.5 Search index
 
 `patterns_fts` (FTS5): a contentless table (`content=''`, `contentless_delete=1`, rowid = pattern id)
-over `name, fabric_notes, hardware, notes, tag_names, size_labels`:
-
-- `tag_names` holds the names of all the pattern's tags (garment types, audiences, fabrics, general);
-- `size_labels` holds the pattern's sizes grouped by system, each system name once followed by its
-  labels in order, e.g. "EU 34 36 38 40 Mezinárodní S M L". Searching "40" or "EU 40" finds patterns
-  with that size. Terms are matched independently, so "EU 40" also matches a pattern with EU sizes
-  and a size 40 in another system.
+over `name, fabric_notes, hardware, notes, tag_names`. `tag_names` holds the names of all the
+pattern's tags (garment types, audiences, fabrics, general). Sizes are not indexed; they're found
+with the size filter only (§6.1).
 
 It's kept in sync by app code on every save, and the affected patterns are re-indexed when tags are
-renamed, merged or deleted and when sizes or size systems are renamed or deleted. Tokenizer:
-`unicode61 remove_diacritics 2` so "šaty" matches "saty".
+renamed, merged or deleted. Tokenizer: `unicode61 remove_diacritics 2` so "šaty" matches "saty".
 
 ### 5.6 Cover
 
@@ -657,8 +652,8 @@ order.
 - Names are unique per list, compared case- and diacritic-insensitively.
 - Merging a *built-in* source moves its references and then **hides** it, since built-ins can't be
   deleted.
-- Tag renames/merges/deletes re-index only the affected patterns; `updated_at` is not changed. The
-  same applies to renaming or deleting sizes and size systems (§5.5).
+- Tag renames/merges/deletes re-index only the affected patterns (§5.5); `updated_at` is not changed.
+  Renaming or deleting sizes and size systems doesn't change it either.
 
 Sizes: the systems are listed collapsed, one line each (name, counts, the first sizes); a click
 expands a system to its sizes, and after an action the edited system stays expanded (`?open=<kind>`
@@ -712,8 +707,8 @@ referenced sections.
 
 ### 7.4 Finding something to sew
 
-1. Filter by garment type, audience, fabric and size, or search; search also matches sizes,
-   fabric notes and notes (§6.1, §5.5).
+1. Filter by garment type, audience, fabric and size, or search; search also matches tags,
+   hardware, fabric notes and notes (§6.1, §5.5).
 2. Bookmark useful searches; the URL holds the search and filters.
 3. Mark candidates as favorites.
 
@@ -946,8 +941,6 @@ internet access and stitched PDFs flow back into the library.
 - **Layout of the app:** how are the elements distributed and how do they work; a wireframe demo
 - **End-to-end scenarios:** write `docs/E2E.md` (§12) once the layout is settled, since the steps
   name concrete UI elements.
-- **Remove sizes from full-text search:** drop `size_labels` from `patterns_fts` (§5.5); sizes
-  are found with the size filter only.
 - **Simplify how cover images are handled:** the cover (§5.6) and its UI in Add/Edit and bulk
   import (§6.4, §6.5, "Jen jako náhled") are too complex; find a simpler model.
 - **Bulk tag picker in the library:** the multi-select action bar has a **Štítky…** panel listing

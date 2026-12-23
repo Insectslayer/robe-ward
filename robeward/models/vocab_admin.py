@@ -1,9 +1,9 @@
 """List management (SPEC §6.7): tags of every kind, sizes and size systems.
 
 Settings → Lists works on these. Usage counts include patterns in the trash, because renames,
-merges and deletes affect them too. Changes that alter what a pattern's search row contains
-(renames, merges, deletes) re-index exactly the affected patterns and leave their ``updated_at``
-alone: the patterns themselves weren't edited.
+merges and deletes affect them too. Changes that alter what a pattern's search row contains (tag
+renames, merges, deletes) re-index exactly the affected patterns. None of the changes here touch
+``updated_at``: the patterns themselves weren't edited.
 
 Errors are ``ValidationError`` with Czech messages under the field names the forms use
 (``name``, ``color``, ``target``, ``delete``, ``kind``, ``labels``); unknown ids raise
@@ -240,14 +240,6 @@ def _require_system(conn: sqlite3.Connection, kind: str) -> str:
     return kind
 
 
-def _system_patterns(conn: sqlite3.Connection, kind: str) -> list[int]:
-    return [r[0] for r in conn.execute(
-        """
-        SELECT DISTINCT ps.pattern_id FROM pattern_sizes ps JOIN sizes s ON s.id = ps.size_id
-        WHERE s.kind = ? ORDER BY ps.pattern_id
-        """, (kind,))]
-
-
 def _size_patterns(conn: sqlite3.Connection, size_id: int) -> list[int]:
     return [r[0] for r in conn.execute(
         "SELECT pattern_id FROM pattern_sizes WHERE size_id = ? ORDER BY pattern_id", (size_id,))]
@@ -318,7 +310,7 @@ def add_sizes(conn: sqlite3.Connection, kind: str, labels: str | Iterable[str]) 
 
 
 def rename_system(conn: sqlite3.Connection, kind: str, new_kind: str) -> None:
-    """Rename a size system (updates ``kind`` of all its sizes); re-indexes its patterns."""
+    """Rename a size system (updates ``kind`` of all its sizes)."""
     _require_system(conn, kind)
     cleaned = _clean_kind(new_kind)
     if cleaned == kind:
@@ -328,7 +320,6 @@ def rename_system(conn: sqlite3.Connection, kind: str, new_kind: str) -> None:
         raise ValidationError({"kind": f"Soustava „{cleaned}“ už existuje."})
     with db.transaction(conn):
         conn.execute("UPDATE sizes SET kind = ? WHERE kind = ?", (cleaned, kind))
-        search.reindex_patterns(conn, _system_patterns(conn, cleaned))
 
 
 def set_system_color(conn: sqlite3.Connection, kind: str, color: str | None) -> None:
@@ -340,7 +331,7 @@ def set_system_color(conn: sqlite3.Connection, kind: str, color: str | None) -> 
 
 
 def rename_size(conn: sqlite3.Connection, size_id: int, label: str) -> None:
-    """Rename a size (unique within its system, case/diacritic-insensitive); re-indexes."""
+    """Rename a size (unique within its system, case/diacritic-insensitive)."""
     size = _size(conn, size_id)
     cleaned = _clean_label(label)
     if cleaned == size["label"]:
@@ -351,7 +342,6 @@ def rename_size(conn: sqlite3.Connection, size_id: int, label: str) -> None:
         raise ValidationError({"labels": f"Velikost „{cleaned}“ už v soustavě je."})
     with db.transaction(conn):
         conn.execute("UPDATE sizes SET label = ? WHERE id = ?", (cleaned, size_id))
-        search.reindex_patterns(conn, _size_patterns(conn, size_id))
 
 
 def set_size_color(conn: sqlite3.Connection, size_id: int, color: str | None) -> None:
@@ -378,10 +368,9 @@ def move_size(conn: sqlite3.Connection, size_id: int, direction: str) -> bool:
 
 def delete_size(conn: sqlite3.Connection, size_id: int) -> list[int]:
     """Delete a size; it is removed from every pattern (cascade). The system disappears with
-    its last size. Returns the affected pattern ids (re-indexed)."""
+    its last size. Returns the affected pattern ids."""
     _size(conn, size_id)
     with db.transaction(conn):
         affected = _size_patterns(conn, size_id)
         conn.execute("DELETE FROM sizes WHERE id = ?", (size_id,))
-        search.reindex_patterns(conn, affected)
     return affected

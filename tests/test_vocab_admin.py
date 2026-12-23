@@ -2,6 +2,7 @@ import pytest
 
 from robeward import search
 from robeward.models import NotFound, ValidationError, patterns, vocab_admin
+from robeward.models import sizes as sizes_model
 from robeward.models import tags as tags_model
 from tests.helpers import create_pattern
 
@@ -23,6 +24,10 @@ def _updated(conn, pid):
 def _size_id(conn, kind, label):
     return conn.execute("SELECT id FROM sizes WHERE kind = ? AND label = ?",
                         (kind, label)).fetchone()[0]
+
+
+def _labels(conn, pid):
+    return [s["label"] for g in sizes_model.sizes_for_pattern(conn, pid) for s in g["sizes"]]
 
 
 def test_list_tags_usage_includes_trash(conn, config):
@@ -175,7 +180,7 @@ def test_rename_system(conn, config):
     pid = create_pattern(conn, config, "Ella", sizes={"UK": ["8", "10"]})
     before = _updated(conn, pid)
     vocab_admin.rename_system(conn, "UK", "Britské")
-    assert _find(conn, "britske") == [pid] and _find(conn, "UK") == []
+    assert [g["kind"] for g in sizes_model.sizes_for_pattern(conn, pid)] == ["Britské"]
     assert _updated(conn, pid) == before
     assert conn.execute("SELECT count(*) FROM sizes WHERE kind = 'UK'").fetchone()[0] == 0
     with pytest.raises(ValidationError):
@@ -207,11 +212,11 @@ def test_rename_and_delete_size(conn, config):
     before = _updated(conn, pid)
     size = _size_id(conn, "EU", "40")
     vocab_admin.rename_size(conn, size, "40/41")
-    assert _find(conn, "41") == [pid]
+    assert _labels(conn, pid) == ["40/41", "42"]
     with pytest.raises(ValidationError):
         vocab_admin.rename_size(conn, size, "42")
     assert vocab_admin.delete_size(conn, size) == [pid]
-    assert _find(conn, "41") == [] and _find(conn, "42") == [pid]
+    assert _labels(conn, pid) == ["42"]
     assert _updated(conn, pid) == before
     # A system disappears with its last size.
     ids = vocab_admin.add_sizes(conn, "Solo", "Jediná")

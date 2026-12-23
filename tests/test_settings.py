@@ -2,6 +2,7 @@ import re
 
 from robeward import search
 from robeward.models import patterns
+from robeward.models import sizes as sizes_model
 from robeward.models import tags as tags_model
 from tests.helpers import create_pattern
 
@@ -13,6 +14,11 @@ def tag_id(conn, kind, name):
 def size_id(conn, kind, label):
     return conn.execute("SELECT id FROM sizes WHERE kind = ? AND label = ?",
                         (kind, label)).fetchone()[0]
+
+
+def pattern_sizes(conn, pid):
+    return [(s["kind"], s["label"]) for g in sizes_model.sizes_for_pattern(conn, pid)
+            for s in g["sizes"]]
 
 
 def found(conn, q):
@@ -151,7 +157,8 @@ def test_system_rename(client, conn, config):
     resp = post(client, "/settings/sizes/system", kind="UK", action="rename", name="Britské")
     assert resp.status_code == 303 and "#k" in resp.headers["location"]
     assert conn.execute("SELECT count(*) FROM sizes WHERE kind = 'Britské'").fetchone()[0] > 0
-    assert found(conn, "britske") == [pid] and patterns.get(conn, pid)["updated_at"] == before
+    assert pattern_sizes(conn, pid) == [("Britské", "8"), ("Britské", "10")]
+    assert patterns.get(conn, pid)["updated_at"] == before
     resp = post(client, "/settings/sizes/system", kind="Britské", action="rename", name="eu")
     assert resp.status_code == 400 and "už existuje" in resp.text
     assert post(client, "/settings/sizes/system", kind="Nope", action="rename",
@@ -163,7 +170,7 @@ def test_size_actions_and_delete_used(client, conn, config):
     eu40 = size_id(conn, "EU", "40")
     url = f"/settings/sizes/{eu40}"
     assert post(client, url, action="rename", name="40/41").status_code == 303
-    assert found(conn, "41") == [pid]
+    assert pattern_sizes(conn, pid) == [("EU", "40/41"), ("EU", "42")]
     assert post(client, url, action="rename", name="42").status_code == 400
     post(client, url, action="color", color="red")
     post(client, url, action="hide")
@@ -178,7 +185,7 @@ def test_size_actions_and_delete_used(client, conn, config):
     resp = post(client, f"{url}/delete")
     assert resp.status_code == 303
     assert conn.execute("SELECT 1 FROM sizes WHERE id = ?", (eu40,)).fetchone() is None
-    assert found(conn, "41") == [] and found(conn, "42") == [pid]
+    assert pattern_sizes(conn, pid) == [("EU", "42")]
     assert post(client, f"{url}/delete").status_code == 404
 
 

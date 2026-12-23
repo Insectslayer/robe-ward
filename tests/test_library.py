@@ -130,8 +130,7 @@ def test_made_and_favorite(client, lib):
 def test_search(client, lib):
     assert grid(client, "q=saty") == ["Cora", "Šaty Ella"]  # name or garment-type tag
     assert grid(client, "q=%C5%A0ATY") == ["Cora", "Šaty Ella"]
-    assert grid(client, "q=40") == ["Šaty Ella"]
-    assert grid(client, "q=EU+44") == ["Hugo"]
+    assert grid(client, "q=40") == grid(client, "q=EU+44") == []  # sizes only have a filter
     assert grid(client, "q=pansk") == ["Hugo"]  # notes, prefix, diacritics
     assert grid(client, "q=leto") == ["Chloe", "Šaty Ella"]
     assert grid(client, "q=%22%29%28*") == ["Chloe", "Cora", "Hugo", "Šaty Ella"]

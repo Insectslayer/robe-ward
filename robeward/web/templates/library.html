@@ -11,7 +11,7 @@
     {% if not library_empty %}
     <div class="toolbar lib-tools">
       <input type="search" id="q" name="q" form="filters" value="{{ f.q }}" class="lib-search"
-             placeholder="Hledat: název, štítek, velikost, poznámky…" aria-label="Hledat"
+             placeholder="Hledat: název, štítek, poznámky…" aria-label="Hledat"
              autocomplete="off"
              hx-get="/" hx-include="#filters" hx-target="#results"
              hx-trigger="input changed delay:250ms, search" hx-sync="#filters:replace">
