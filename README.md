@@ -9,10 +9,10 @@ The design spec is [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Install and run
 
-Requires Python 3.14.
+Requires Python 3.14 or newer (developed on 3.15).
 
 ```sh
-python3.14 -m venv .venv
+python3.15 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/robeward serve            # opens http://localhost:8765/
 ```

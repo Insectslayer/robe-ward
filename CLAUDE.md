@@ -6,7 +6,7 @@ diagram in draw.io too: edit the file in place (never regenerate it) and check i
 
 ## Environment
 
-- Python 3.14, virtualenv in `.venv` (no uv). Install: `.venv/bin/pip install -e ".[dev]"`.
+- Python 3.15, virtualenv in `.venv` (no uv). Install: `.venv/bin/pip install -e ".[dev]"`.
 - Tests: `.venv/bin/pytest -q`. Lint: `.venv/bin/ruff check robeward tests` (must be clean).
 - Run: `ROBEWARD_DATA_DIR=$PWD/dev-data .venv/bin/robeward serve --no-browser`
   (`dev-data/` is git-ignored).
