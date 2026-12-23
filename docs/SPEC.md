@@ -950,8 +950,6 @@ internet access and stitched PDFs flow back into the library.
   are found with the size filter only.
 - **Simplify how cover images are handled:** the cover (§5.6) and its UI in Add/Edit and bulk
   import (§6.4, §6.5, "Jen jako náhled") are too complex; find a simpler model.
-- **All tags apply logical OR:** in the library filters, general tags currently combine with AND
-  (§6.1); make every tag facet combine its values with OR.
 - **Bulk tag picker in the library:** the multi-select action bar has a **Štítky…** panel listing
   every tag of every kind as checkboxes, used to add or remove tags on the selected patterns
   (§6.1). Decide how it should work (e.g. search, creating a new tag, one kind at a time).
