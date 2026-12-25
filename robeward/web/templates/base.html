@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
   {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <header class="topbar">
     <a class="brand" href="/"><img src="/static/img/icon.svg" alt="">Robe Ward</a>
     <nav class="topnav" aria-label="Hlavní navigace">
@@ -39,9 +39,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="footer">
-    <a href="/about">O aplikaci</a> · verze {{ version }} · funguje bez internetu
-  </footer>
+  {% block footer %}{% include "partials/footer.html" %}{% endblock %}
 
   <script src="/static/js/app.js?v={{ version }}"></script>
   {% block scripts %}{% endblock %}

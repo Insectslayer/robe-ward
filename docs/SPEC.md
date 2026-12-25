@@ -412,7 +412,10 @@ In the Czech UI the cover is called **náhled**.
   Each changed pattern gets a new `updated_at` and is re-indexed. Changing the search or filters
   clears the selection.
 - Empty state with an "Add pattern" call to action.
-- Pagination: infinite scroll via `hx-trigger="revealed"`, 48 cards per page.
+- The page fills the window and doesn't scroll as a whole: the header, toolbar and selection bar stay
+  in place, and the filters and the pattern list scroll separately. On phones (and in very low
+  windows) the page scrolls normally, since the fixed parts would leave too little room.
+- Pagination: infinite scroll via `hx-trigger="intersect once"`, 48 cards per page.
 
 ### 6.2 Pattern detail
 

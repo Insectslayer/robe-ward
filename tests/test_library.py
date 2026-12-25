@@ -161,12 +161,12 @@ def test_pagination(client, conn, config, monkeypatch):
         create_pattern(conn, config, f"P{i}")
     first = client.get("/?sort=name", headers=HX).text
     assert names(first) == ["P0", "P1", "P2"]
-    assert 'hx-get="/?sort=name&amp;page=2" hx-trigger="revealed"' in first
+    assert 'hx-get="/?sort=name&amp;page=2" hx-trigger="intersect once"' in first
     second = client.get("/?sort=name&page=2", headers=HX)
     assert names(second.text) == ["P3", "P4", "P5"]
     assert 'id="results-meta"' not in second.text and "hx-push-url" not in second.headers
     third = client.get("/?sort=name&page=3", headers=HX).text
-    assert names(third) == ["P6"] and "revealed" not in third
+    assert names(third) == ["P6"] and "intersect" not in third
     # Without JS: page=N renders pages 1..N.
     assert names(client.get("/?sort=name&page=2").text) == [f"P{i}" for i in range(6)]
 

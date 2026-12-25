@@ -9,8 +9,24 @@
 
 .lib-cols { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 1.8rem; align-items: start; }
 
+.lib-scroll:focus { outline: none; }
+.lib-scroll .footer { padding: 2rem 0 1rem; }
+
+/* The page fills the window and doesn't scroll; the filters and the pattern list scroll separately.
+   Not on phones or very low windows, where the fixed header would leave little room for the list. */
+@media (min-width: 701px) and (min-height: 500px) {
+  .fixed-page { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  .fixed-page .main { min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+  .fixed-page .library { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .fixed-page .lib-cols { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .fixed-page .lib-main { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+  /* The side padding leaves room for the outline of selected cards. */
+  .fixed-page .lib-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    margin: 0 -.6rem; padding: 0 .6rem; }
+}
+
 /* --- filters ---------------------------------------------------------------------------------- */
-.lib-filters { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto;
+.lib-filters { max-height: calc(100% - 1rem); overflow-y: auto;
   overscroll-behavior: contain; scrollbar-width: thin; background: var(--bg);
   border: 1px solid var(--line); border-radius: var(--radius); }
 .lib-filters:focus { outline: none; }

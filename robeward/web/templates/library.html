@@ -4,6 +4,9 @@
 {% block head %}
 <link rel="stylesheet" href="/static/css/library.css?v={{ version }}">
 {% endblock %}
+{% block body_class %}{% if not library_empty %}fixed-page{% endif %}{% endblock %}
+{# With patterns, the footer is at the end of the scrolling list. #}
+{% block footer %}{% if library_empty %}{{ super() }}{% endif %}{% endblock %}
 {% block content %}
 <div class="library" x-data="library" :class="rootClass" @change="onChange">
   <div class="page-head">
@@ -46,8 +49,12 @@
 
     <section class="lib-main">
       {% include "partials/library_bulkbar.html" %}
-      <div id="results" aria-live="polite">
-        {% include "partials/library_results.html" %}
+      {# Scrolls on its own, apart from the filters; focusable so that the keys scroll it. #}
+      <div id="lib-scroll" class="lib-scroll" tabindex="-1">
+        <div id="results" aria-live="polite">
+          {% include "partials/library_results.html" %}
+        </div>
+        {% include "partials/footer.html" %}
       </div>
     </section>
   </div>

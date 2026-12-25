@@ -43,6 +43,9 @@
       document.body.addEventListener("htmx:oobBeforeSwap", (event) => this.keepOpenGroups(event));
       // Selection mode: a click anywhere on a card (except the favorite star) selects it.
       this.$root.addEventListener("click", (event) => this.cardClick(event), true);
+      // The page itself doesn't scroll: focus the list so that arrows and Page Down work.
+      const list = document.getElementById("lib-scroll");
+      if (list && document.activeElement === document.body) list.focus({ preventScroll: true });
     },
 
     // --- bindings ---------------------------------------------------------------------------
@@ -156,6 +159,7 @@
         this.readTotal();
         this.clearSelection();
         this.syncControls();
+        document.getElementById("lib-scroll").scrollTop = 0;
       } else if (this.allMode) {
         // Next page loaded by infinite scroll: new cards are part of "all matching".
         for (const box of cardBoxes()) {

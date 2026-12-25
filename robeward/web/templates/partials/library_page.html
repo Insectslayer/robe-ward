@@ -1,12 +1,12 @@
 {#
-  One or more pages of library cards plus the infinite-scroll sentinel (htmx "revealed" loads the
-  next page in its place; without JS the link loads the library with one more page).
+  One or more pages of library cards plus the infinite-scroll sentinel (loads the next page in its
+  place when scrolled to; "intersect", as "revealed" only watches the window; without JS the link loads the library with one more page).
 #}
 {% for p in cards %}
 {% include "partials/library_card.html" %}
 {% endfor %}
 {% if has_more %}
-<div class="more" id="more" hx-get="{{ next_url }}" hx-trigger="revealed" hx-swap="outerHTML">
+<div class="more" id="more" hx-get="{{ next_url }}" hx-trigger="intersect once" hx-swap="outerHTML">
   <a class="button" href="{{ next_url }}">Načíst další</a>
   <span class="htmx-indicator muted">Načítám…</span>
 </div>
