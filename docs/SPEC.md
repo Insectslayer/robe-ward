@@ -82,6 +82,19 @@ The editor in the browser (Milkdown/remark) and the server renderer (`markdown-i
 Markdown independently; both follow CommonMark + GFM, and small differences in rare constructs are
 accepted.
 
+### 3.1 Visual design
+
+Calm and neutral, with the colors of a hawfinch (dlask): near-white surfaces, blue-black (wing) text,
+cinnamon (head) as the only accent, steel grey-blue (bill) for keyboard focus and pale buff (breast)
+for tints. Covers and colored tags are the only other strong colors. Light theme only.
+
+- The colors are CSS variables in `static/css/app.css`; page stylesheets use the role variables
+  (`--fg`, `--accent`, `--line`, …), not literal colors, so a dark theme can be added later.
+- Header: **Knihovna**, **Koš** and **Nastavení** on the left; **Hromadný import** and **Přidat
+  střih** (primary) as buttons on the right.
+- Pages get their final design one by one; the grey explanatory notes (`.wf-note`) are wireframe
+  leftovers and go away with it. Done: library.
+
 ## 4. Data storage
 
 ### 4.1 Directories
@@ -361,8 +374,15 @@ In the Czech UI the cover is called **náhled**.
   badges (favorite ★, made ✓). Tags and sizes are shown as chips in their color.
 - **Search box:** FTS query, debounced (`hx-trigger="input changed delay:250ms"`), replaces the grid
   partial. The URL is updated (`hx-push-url`) so searches are bookmarkable and Back works.
-- **Filter sidebar** (collapsible drawer on narrow screens). Within a facet, multiple values are
+- **Filter sidebar**; up to 1000 px wide (tablet held upright, phone) it is a slide-in drawer opened
+  with **Filtry (N)**, so the covers get the full width. Within a facet, multiple values are
   combined with OR; facets are combined with AND.
+  - Each facet is a collapsible group. Garment type, audience and size start open, fabric and tags
+    closed unless something in them is selected; a closed or open group shows how many of its
+    entries are selected. Groups stay open or closed when the results are refreshed.
+  - Groups with more than 8 entries show the 6 most used and all selected ones; the rest is behind
+    **Další (N)**.
+  - Tags without a color are plain text here, and sizes are neutral toggles, to keep it quiet.
   - Garment type (multi-select, OR).
   - Audience (multi-select, OR).
   - Fabric (multi-select, OR).
@@ -938,7 +958,8 @@ internet access and stitched PDFs flow back into the library.
 
 ## 14. Open items (TODO)
 
-- **Layout of the app:** how are the elements distributed and how do they work; a wireframe demo
+- **Layout of the app:** the library is done (§3.1, §6.1); detail, Add/Edit form, import, settings,
+  trash and preview still have the wireframe layout.
 - **End-to-end scenarios:** write `docs/E2E.md` (§12) once the layout is settled, since the steps
   name concrete UI elements.
 - **Simplify how cover images are handled:** the cover (§5.6) and its UI in Add/Edit and bulk

@@ -308,3 +308,26 @@ def test_active_filter_chips_remove_one_filter(client, conn, lib):
     assert 'href="/?q=ella&amp;fav=1"' in chips
     assert "Zrušit vše" in chips
     assert "active-filters" not in client.get("/").text
+
+
+def test_split_facet_keeps_most_used_and_selected():
+    def entry(i, n, checked=False):
+        return {"id": i, "n": n, "checked": checked}
+
+    short = [entry(i, 1) for i in range(library.FACET_TOP + 2)]
+    assert library.split_facet(short) == (short, [])
+    entries = [entry(i, 1) for i in range(12)]
+    entries[9]["n"] = 5  # most used, near the end of the list
+    entries[11]["checked"] = True
+    top, more = library.split_facet(entries)
+    assert [e["id"] for e in top] == [0, 1, 2, 3, 4, 9, 11]  # still in the list's order
+    assert [e["id"] for e in more] == [5, 6, 7, 8, 10]
+
+
+def test_filter_groups_open_when_something_is_selected(client, conn, lib):
+    def is_open(html, key):
+        return re.search(rf'<details class="facet" data-keep="{key}" (open)?', html)[1] == "open"
+
+    html = client.get("/").text
+    assert is_open(html, "gt") and is_open(html, "aud") and not is_open(html, "fab")
+    assert is_open(client.get(f"/?fab={tag(conn, 'fabric', 'Len')}").text, "fab")

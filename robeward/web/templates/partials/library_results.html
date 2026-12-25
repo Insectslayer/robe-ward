@@ -4,7 +4,7 @@
 #}
 <input type="hidden" name="query" value="{{ f.query() }}" form="bulk">
 <div id="results-meta" class="results-head" data-total="{{ total }}" data-q="{{ f.q }}"
-     data-sys="{{ f.sys }}">
+     data-sys="{{ f.sys }}" data-active="{{ f.active - (1 if f.q else 0) }}">
   {% if not library_empty %}
   <span class="muted">{{ plural(total, 'střih', 'střihy', 'střihů') }}{% if f.active %}
     <span title="celkem v knihovně">({{ library_total }})</span>{% endif %}</span>
@@ -17,7 +17,7 @@
   <a class="chip removable{% if c.color %} color--{{ c.color }}{% endif %}" href="{{ c.url }}"
      hx-get="{{ c.url }}" hx-target="#results" title="Odebrat filtr">
     <span class="muted">{{ c.label }}:</span> {{ c.text }} <span aria-hidden="true">×</span>
-    <span class="hidden">odebrat</span>
+    <span class="visually-hidden">odebrat</span>
   </a>
   {% endfor %}
   {% if chips | length > 1 %}<a class="small" href="/" hx-get="/" hx-target="#results">Zrušit vše</a>{% endif %}
@@ -29,7 +29,7 @@
   <p>Knihovna je zatím prázdná.</p>
   <p><a class="button primary" href="/patterns/new">Přidat střih</a>
      <a class="button" href="/import">Hromadný import</a></p>
-  <p class="wf-note">Hromadný import převezme celou složku nebo archiv se střihy.</p>
+  <p class="small">Hromadný import převezme celou složku nebo archiv se střihy.</p>
 </div>
 {% elif not total %}
 <div class="empty">

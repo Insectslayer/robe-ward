@@ -3,72 +3,74 @@
 {% if f.active %}<span class="muted small" title="zobrazené (celkem v knihovně)">{{ e.shown }} ({{ e.n }})</span>
 {% else %}<span class="muted small" title="celkem v knihovně">{{ e.n }}</span>{% endif %}
 {% endmacro %}
+{# The ids let htmx put the focus back after the sidebar is swapped. #}
+{% macro facet_entry(param, e, text) %}
+<label class="check facet-entry">
+  <input type="checkbox" id="f-{{ param }}-{{ e.id }}" name="{{ param }}" value="{{ e.id }}" {% if e.checked %}checked{% endif %}>
+  <span class="chip{% if e.color %} color--{{ e.color }}{% endif %}">{{ text }}</span>
+  {{ facet_count(e) }}
+</label>
+{% endmacro %}
+{% macro selected_count(n) %}
+{% if n %}<span class="facet-selected" title="vybráno">{{ n }}<span class="visually-hidden"> vybráno</span></span>{% endif %}
+{% endmacro %}
 {#
   Library filter sidebar (SPEC §6.1). The form submits by GET to "/" (works without JS); with
-  htmx every change reloads only #results and the server pushes the canonical URL.
+  htmx every change reloads only #results and the server pushes the canonical URL. The groups are
+  <details data-keep>: library.js carries their open state over when the sidebar is swapped.
 #}
-<form id="filters" method="get" action="/" class="panel grey stack"
+<form id="filters" method="get" action="/" class="filters"
       hx-get="/" hx-target="#results" hx-trigger="change, submit" hx-sync="this:replace">
-  <div class="toolbar">
-    <h2 class="filters-title">Filtry</h2>
-    <a class="right small" href="/">Zrušit filtry</a>
+  <div class="filters-head">
+    <h2>Filtry</h2>
+    {% if f.active %}<a class="small" href="/">Zrušit filtry</a>{% endif %}
   </div>
 
-  <fieldset class="facet">
-    <legend>Stav</legend>
-    <label class="check"><input type="radio" name="made" value="" {% if not f.made %}checked{% endif %}> Vše</label>
-    <label class="check"><input type="radio" name="made" value="1" {% if f.made == '1' %}checked{% endif %}> Ušité ✓</label>
-    <label class="check"><input type="radio" name="made" value="0" {% if f.made == '0' %}checked{% endif %}> Neušité</label>
-    <div><label class="check"><input type="checkbox" name="fav" value="1" {% if f.fav %}checked{% endif %}> Jen oblíbené ★</label></div>
-  </fieldset>
+  <div class="facet facet-status">
+    <div class="segmented" role="radiogroup" aria-label="Stav">
+      {% for value, text in [('', 'Vše'), ('1', 'Ušité'), ('0', 'Neušité')] %}
+      <label><input type="radio" id="f-made-{{ value or 'all' }}" name="made" value="{{ value }}" {% if f.made == value %}checked{% endif %}><span>{{ text }}</span></label>
+      {% endfor %}
+    </div>
+    <label class="check facet-entry"><input type="checkbox" id="f-fav" name="fav" value="1" {% if f.fav %}checked{% endif %}> Jen oblíbené ★</label>
+  </div>
 
   {% for facet in facets %}
   {% if facet.entries %}
-  <fieldset class="facet">
-    <legend>{{ facet.label }}
-      <span class="muted small">{{ '(všechny zároveň)' if facet.param == 'tag' else '(kterýkoli)' }}</span>
-    </legend>
-    <div class="facet-list">
-      {% for t in facet.entries %}
-      <label class="check facet-entry">
-        <input type="checkbox" name="{{ facet.param }}" value="{{ t.id }}" {% if t.checked %}checked{% endif %}>
-        <span class="chip{% if t.color %} color--{{ t.color }}{% endif %}">{{ t.name }}</span>
-        {{ facet_count(t) }}
-      </label>
-      {% endfor %}
+  <details class="facet" data-keep="{{ facet.param }}" {% if facet.open %}open{% endif %}>
+    <summary>{{ facet.label }} {{ selected_count(facet.selected) }}</summary>
+    <div class="facet-list" role="group" aria-label="{{ facet.label }}">
+      {% if facet.param == 'tag' and facet.entries | length > 1 %}
+      <p class="muted small facet-hint">Střih musí mít všechny vybrané štítky.</p>
+      {% endif %}
+      {% for t in facet.top %}{{ facet_entry(facet.param, t, t.name) }}{% endfor %}
+      {% if facet.more %}
+      <details class="facet-more" data-keep="{{ facet.param }}-more">
+        <summary>Další ({{ facet.more | length }})</summary>
+        {% for t in facet.more %}{{ facet_entry(facet.param, t, t.name) }}{% endfor %}
+      </details>
+      {% endif %}
     </div>
-  </fieldset>
+  </details>
   {% endif %}
   {% endfor %}
 
   {% if size_systems %}
-  <fieldset class="facet">
-    <legend>Velikost <span class="muted small">(kterákoli)</span></legend>
-    <select name="sys" aria-label="Soustava velikostí" @change="sysChanged">
-      <option value="">— vyberte soustavu —</option>
+  <details class="facet" data-keep="size" open>
+    <summary>Velikost {{ selected_count(f.size | length or (1 if f.sys else 0)) }}</summary>
+    <select id="f-sys" name="sys" aria-label="Soustava velikostí" @change="sysChanged">
+      <option value="">Vyberte soustavu…</option>
       {% for s in size_systems %}
       <option value="{{ s.kind }}" {% if s.kind == f.sys %}selected{% endif %}>{{ s.kind }}</option>
       {% endfor %}
     </select>
     {% for s in size_systems %}
-    <div class="facet-list size-list" data-sys="{{ s.kind }}" x-show="sys === $el.dataset.sys">
-      <div class="muted small">{{ s.kind }}:</div>
-      {% for size in s.sizes %}
-      <label class="check facet-entry">
-        <input type="checkbox" name="size" value="{{ size.id }}" {% if size.checked %}checked{% endif %}>
-        <span class="chip{% if size.color %} color--{{ size.color }}{% endif %}">{{ size.label }}</span>
-        {{ facet_count(size) }}
-      </label>
-      {% endfor %}
+    <div class="size-list" data-sys="{{ s.kind }}" role="group" aria-label="{{ s.kind }}" x-show="sys === $el.dataset.sys">
+      {% for size in s.sizes %}{{ facet_entry('size', size, size.label) }}{% endfor %}
     </div>
     {% endfor %}
-    <p class="wf-note">Nejdřív soustava, pak velikosti: najde střihy s kteroukoli z nich. Jen
-      soustava bez velikostí = jakákoli velikost ze soustavy.</p>
-  </fieldset>
+  </details>
   {% endif %}
 
   <noscript><button type="submit" class="primary">Filtrovat</button></noscript>
-  <p class="wf-note">V rámci jednoho filtru stačí kterákoli hodnota (NEBO), u Štítků musí platit
-    všechny (A). Filtry mezi sebou platí zároveň. Čísla: bez filtrů počet střihů v knihovně (bez
-    koše); s filtry „zobrazené (celkem)“. Skryté položky se nenabízejí.</p>
 </form>

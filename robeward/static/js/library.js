@@ -35,6 +35,7 @@
     total: 0,
     tagCount: 0,
     drawerOpen: false,
+    activeFilters: 0,
     sys: "",
 
     init() {
@@ -42,6 +43,7 @@
       const sysSelect = this.$root.querySelector('select[name="sys"]');
       if (sysSelect) this.sys = sysSelect.value;
       document.body.addEventListener("htmx:afterSettle", (event) => this.afterSettle(event));
+      document.body.addEventListener("htmx:oobBeforeSwap", (event) => this.keepOpenGroups(event));
       // Selection mode: a click anywhere on a card (except the favorite star) selects it.
       this.$root.addEventListener("click", (event) => this.cardClick(event), true);
     },
@@ -51,7 +53,7 @@
       return this.selecting ? "selecting" : "";
     },
     get drawerClass() {
-      return this.drawerOpen ? "open" : "collapsed";
+      return this.drawerOpen ? "open" : "";
     },
     get allValue() {
       return this.allMode ? "1" : "";
@@ -80,13 +82,17 @@
       return this.selecting ? "Ukončit výběr" : "Vybrat";
     },
     get drawerButtonText() {
-      return this.drawerOpen ? "Skrýt filtry" : "Filtry";
+      return this.activeFilters ? "Filtry (" + this.activeFilters + ")" : "Filtry";
+    },
+    get showResultsText() {
+      return "Zobrazit " + RW.plural(this.total, "střih", "střihy", "střihů");
     },
 
     // --- selection --------------------------------------------------------------------------
     readTotal() {
       const meta = document.getElementById("results-meta");
       this.total = meta ? parseInt(meta.dataset.total || "0", 10) : 0;
+      this.activeFilters = meta ? parseInt(meta.dataset.active || "0", 10) : 0;
     },
 
     recount() {
@@ -182,8 +188,26 @@
       }
     },
 
-    toggleDrawer() {
-      this.drawerOpen = !this.drawerOpen;
+    // The server doesn't know which filter groups are open: copy that from the sidebar being
+    // replaced to the new one before it is shown.
+    keepOpenGroups(event) {
+      if (event.detail.target.id !== "filters-wrap") return;
+      for (const group of event.detail.fragment.querySelectorAll("details[data-keep]")) {
+        const old = event.detail.target.querySelector(
+          'details[data-keep="' + group.dataset.keep + '"]');
+        if (old) group.open = old.open;
+      }
+    },
+
+    openDrawer() {
+      this.drawerOpen = true;
+      this.$nextTick(() => document.getElementById("filter-drawer").focus());
+    },
+
+    closeDrawer() {
+      if (!this.drawerOpen) return;
+      this.drawerOpen = false;
+      this.$root.querySelector(".filter-toggle").focus();
     },
   }));
 })();

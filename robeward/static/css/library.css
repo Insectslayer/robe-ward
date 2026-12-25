@@ -1,45 +1,124 @@
-/* Library page (docs/SPEC.md §6.1). Wireframe styles on top of app.css. */
+/* Library page (docs/SPEC.md §6.1), on top of app.css. */
 
-.lib-tools { flex: 1; justify-content: flex-end; }
-.lib-tools .lib-search { flex: 1 1 18rem; max-width: 36rem; width: auto; }
-.lib-tools label.check select { width: auto; }
+/* --- toolbar ---------------------------------------------------------------------------------- */
+.lib-tools { flex: 1; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: flex-end; }
+.lib-tools .lib-search { flex: 1 1 14rem; max-width: 34rem; width: auto; margin: 0 auto 0 1.2rem;
+  padding-left: 2.2rem; background: var(--bg) url("/static/img/search.svg") .65rem center / 1.1rem no-repeat; }
+.lib-sort { margin: 0; color: var(--muted); }
+.lib-sort select { width: auto; color: var(--fg); }
 
-.filters-title { margin: 0; font-size: 1rem; }
-.facet { margin: 0; padding: .5rem .7rem .7rem; background: var(--bg); }
-.facet legend { font-size: .9rem; }
-.facet label.check { margin: .1rem .6rem .1rem 0; }
-.facet-list { display: flex; flex-direction: column; gap: .1rem; margin-top: .3rem; }
+.lib-cols { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 1.8rem; align-items: start; }
+
+/* --- filters ---------------------------------------------------------------------------------- */
+.lib-filters { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: thin; background: var(--bg);
+  border: 1px solid var(--line); border-radius: var(--radius); }
+.lib-filters:focus { outline: none; }
+.filters { padding: .9rem 1rem .4rem; }
+.filters-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: .7rem; }
+.filters-head h2 { margin: 0; font-size: 1.05rem; }
+
+.facet { border-top: 1px solid var(--line); padding: .15rem 0; }
+.facet-status { border-top: 0; padding: 0 0 .5rem; }
+.facet > summary { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; font-weight: 600;
+  cursor: pointer; list-style: none; border-radius: var(--radius-small); }
+.facet > summary::-webkit-details-marker { display: none; }
+.facet > summary::after { content: ""; width: .45rem; height: .45rem; margin: 0 .3rem 0 auto; flex: none;
+  border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-.1rem, -.1rem); }
+.facet[open] > summary::after { transform: rotate(225deg) translate(-.1rem, -.1rem); }
+.facet[open] { padding-bottom: .7rem; }
+.facet-selected { min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: var(--accent);
+  color: var(--on-accent); font-size: .75rem; line-height: 1.3rem; text-align: center; }
+.facet-hint { margin: 0 0 .3rem; }
+
+.facet-entry { display: flex !important; margin: 0; padding: .22rem .3rem .22rem 0; border-radius: var(--radius-small); cursor: pointer; }
+.facet-entry:hover { background: var(--hover); box-shadow: -.3rem 0 0 var(--hover); }
 .facet-entry .chip { white-space: normal; }
-.size-list { flex-direction: row; flex-wrap: wrap; align-items: center; }
-.size-list > div { flex-basis: 100%; }
+/* Entries without a color are plain text here; only colored tags look like chips. */
+.facet-entry .chip:not([class*="color--"]) { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; }
+.facet-entry > .muted { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.facet-more > summary { padding: .3rem 0; font-size: .87rem; color: var(--accent-hover); cursor: pointer; }
 
-/* Filter drawer: on narrow screens collapsed until "Filtry" is pressed (JS only; without JS
-   the panel always shows). */
-.filter-toggle { display: none; }
-@media (max-width: 800px) {
+/* Sizes: a wrapping row of toggles. */
+.size-list { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+.size-list .facet-entry { position: relative; gap: .35rem; padding: .25rem .6rem; border: 1px solid #cbc6bf;
+  border-radius: var(--radius-small); }
+.size-list .facet-entry:hover { box-shadow: none; }
+.size-list .facet-entry input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.size-list .facet-entry .chip { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; }
+.size-list .facet-entry:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-hover); font-weight: 600; }
+.size-list .facet-entry:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* One-of-many switch (made / not made). */
+.segmented { display: flex; padding: 3px; border-radius: var(--radius); background: var(--panel); margin-bottom: .5rem; }
+.segmented label { flex: 1; position: relative; margin: 0; font-weight: normal; text-align: center; }
+.segmented input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segmented span { display: block; padding: .28rem .3rem; border-radius: var(--radius-small); color: var(--muted); }
+.segmented input:checked + span { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: var(--shadow); }
+.segmented input:focus-visible + span { outline: 2px solid var(--focus); }
+
+/* --- drawer on narrow screens ----------------------------------------------------------------- */
+.filter-toggle, .drawer-foot, .lib-backdrop { display: none; }
+@media (max-width: 1000px) {
+  .lib-cols { grid-template-columns: minmax(0, 1fr); }
   .filter-toggle { display: inline-flex; }
-  .lib-filters.collapsed { display: none; }
+  .lib-backdrop { display: block; position: fixed; inset: 0; z-index: 20; background: rgba(31, 36, 48, .4); }
+  .lib-filters { position: fixed; inset: 0 auto 0 0; z-index: 21; width: min(21rem, 88vw); max-height: none;
+    border: 0; border-radius: 0; box-shadow: var(--shadow-pop); display: flex; flex-direction: column;
+    visibility: hidden; transform: translateX(-100%); transition: transform 180ms ease-out, visibility 180ms; }
+  .lib-filters.open { visibility: visible; transform: none; }
+  .facet-entry { padding-top: .42rem; padding-bottom: .42rem; }
+  .drawer-foot { display: block; position: sticky; bottom: 0; margin-top: auto; padding: .8rem 1rem; background: var(--bg); border-top: 1px solid var(--line); }
+  .drawer-foot button { width: 100%; padding: .6rem; }
 }
+/* Without JS the drawer can't open: show the filters above the grid. */
+@media (max-width: 1000px) and (scripting: none) {
+  .lib-filters { position: static; width: auto; visibility: visible; transform: none; box-shadow: none; border: 1px solid var(--line); }
+  .drawer-foot { display: none; }
+}
+@media (max-width: 700px) {
+  .lib-tools { justify-content: flex-start; flex-basis: 100%; }
+  .lib-tools .lib-search { flex-basis: 100%; max-width: none; margin: 0; }
+  .lib-sort { margin-right: auto; }
+  .lib-sort span { display: none; }
+  .library .grid { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 1.2rem .9rem; }
+}
+@media (prefers-reduced-motion: reduce) { .lib-filters, .card .cover { transition: none; } }
 
-/* Selection mode: checkboxes on cards only while selecting. */
-.library .card .select { display: none; z-index: 1; }
-.library.selecting .card .select { display: block; }
-.library .card .select input { width: 1.1rem; height: 1.1rem; margin: 0; }
-.library .card .fav { z-index: 1; }
-.card .cover { text-decoration: none; }
-
-.bulkbar { position: sticky; top: 0; z-index: 5; margin-bottom: 1rem; box-shadow: 0 2px 6px rgba(0, 0, 0, .12); }
-.tagpick { position: relative; }
-.tagpick > summary { list-style: none; }
-.tagpick > summary::-webkit-details-marker { display: none; }
-.tagpick-panel { position: absolute; z-index: 6; top: 2.4rem; left: 0; width: min(36rem, 90vw);
-  max-height: 60vh; overflow-y: auto; box-shadow: 0 4px 12px rgba(0, 0, 0, .18); }
-
-.results-head { min-height: 1.4rem; margin-bottom: .5rem; }
+/* --- results ---------------------------------------------------------------------------------- */
+.results-head { min-height: 1.4rem; margin-bottom: .6rem; }
+.active-filters { margin: 0 0 1rem; align-items: center; gap: .4rem; }
+.chip.removable { padding: .2rem .7rem; font-size: .87rem; text-decoration: none; cursor: pointer; }
+.chip.removable .muted { color: inherit; opacity: .8; }
+.chip.removable:hover { border-color: currentColor; }
+.active-filters > a.small { margin-left: .3rem; }
 .more { grid-column: 1 / -1; display: flex; gap: .8rem; align-items: center; justify-content: center; padding: 1rem; }
 
-/* Active filters above the grid; each chip removes its filter. */
-.active-filters { margin: .2rem 0 .8rem; align-items: center; }
-.chip.removable { text-decoration: none; cursor: pointer; }
-.chip.removable:hover { outline: 1px solid var(--line-strong); }
+/* --- selection mode --------------------------------------------------------------------------- */
+.card .select { display: none; position: absolute; top: .5rem; left: .5rem; z-index: 1; margin: 0; padding: .45rem;
+  border-radius: var(--radius-small); background: var(--bg); box-shadow: var(--shadow); }
+.card .select input { display: block; width: 1.25rem; height: 1.25rem; margin: 0; }
 .selecting .card { cursor: pointer; }
+.selecting .card .select { display: block; }
+.card.selected .cover { box-shadow: 0 0 0 3px var(--page), 0 0 0 6px var(--accent); }
+
+/* The bar is wing-dark so the mode is obvious; its pop-ups are light again. */
+.bulkbar { position: sticky; top: .5rem; z-index: 5; margin-bottom: 1.2rem; padding: .7rem .9rem;
+  border-radius: var(--radius); background: var(--wing); color: #fff; box-shadow: var(--shadow-pop); }
+.bulkbar > .toolbar + .toolbar { margin-top: .6rem; }
+.bulkbar > .toolbar > button, .bulkbar summary.button { background: transparent; border-color: rgba(255, 255, 255, .35); color: #fff; }
+.bulkbar > .toolbar > button:hover, .bulkbar summary.button:hover { background: rgba(255, 255, 255, .12); }
+.bulkbar summary.button.danger { border-color: #d99a92; color: #f6c4bd; }
+.bulkbar :focus-visible { outline-color: #a9c0d6; }
+.bulkbar summary.button { list-style: none; }
+.bulkbar summary.button::-webkit-details-marker { display: none; }
+.tagpick-panel, .bulkbar details.confirm[open] > div { position: absolute; z-index: 6; top: calc(100% + .3rem); margin: 0;
+  color: var(--fg); background: var(--bg); box-shadow: var(--shadow-pop); }
+.tagpick-panel { left: 0; right: 0; max-width: 44rem; max-height: 60vh; overflow-y: auto; }
+.tagpick-panel fieldset { margin: 0; padding: 0; border: 0; }
+.tagpick-panel fieldset + fieldset { margin-top: 1rem; }
+.tagpick-panel legend { padding: 0; margin-bottom: .3rem; }
+.tagpick-panel .chips { gap: .4rem .9rem; }
+.tagpick-panel .check { margin: 0; }
+.tagpick-panel :focus-visible, .bulkbar details.confirm > div :focus-visible { outline-color: var(--focus); }
+.bulkbar details.confirm[open] > div { right: 0; width: min(22rem, 100%); }

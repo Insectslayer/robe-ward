@@ -1,32 +1,28 @@
 {# A library card. Context: p (id, name, is_made, is_favorite, garment_types, sizes). #}
 <article class="card" data-id="{{ p.id }}">
-  <label class="select" title="Vybrat">
-    <input type="checkbox" name="ids" value="{{ p.id }}" form="bulk" aria-label="Vybrat {{ p.name }}">
-  </label>
-  {% with pid = p.id, is_favorite = p.is_favorite %}
-  {% include "partials/favorite_button.html" %}
-  {% endwith %}
-  <a class="cover" href="/patterns/{{ p.id }}" tabindex="-1" aria-hidden="true">
-    <img src="/patterns/{{ p.id }}/cover.webp?w=320" loading="lazy" alt="">
-  </a>
+  <div class="media">
+    <a class="cover" href="/patterns/{{ p.id }}" tabindex="-1" aria-hidden="true">
+      <img src="/patterns/{{ p.id }}/cover.webp?w=320" loading="lazy" alt="">
+    </a>
+    <label class="select" title="Vybrat">
+      <input type="checkbox" name="ids" value="{{ p.id }}" form="bulk" aria-label="Vybrat {{ p.name }}">
+    </label>
+    {% with pid = p.id, is_favorite = p.is_favorite %}
+    {% include "partials/favorite_button.html" %}
+    {% endwith %}
+    {% if p.is_made %}<span class="badge made">✓ Ušito</span>{% endif %}
+  </div>
   <div class="body">
     <a class="name" href="/patterns/{{ p.id }}">{{ p.name }}</a>
-    {% if p.garment_types %}
+    {% if p.garment_types or p.sizes %}
     <div class="chips">
       {% for t in p.garment_types %}
       <span class="chip{% if t.color %} color--{{ t.color }}{% endif %}">{{ t.name }}</span>
       {% endfor %}
-    </div>
-    {% endif %}
-    {% if p.sizes %}
-    <div class="chips">
       {% for s in p.sizes %}
       <span class="chip{% if s.color %} color--{{ s.color }}{% endif %}">{{ s.text }}</span>
       {% endfor %}
     </div>
-    {% endif %}
-    {% if p.is_made %}
-    <div><span class="badge" title="Ušito">✓ Ušito</span></div>
     {% endif %}
   </div>
 </article>

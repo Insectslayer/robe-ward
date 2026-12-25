@@ -2,7 +2,7 @@
   Multi-select action bar (SPEC §6.1). Card checkboxes and the current query (inside #results)
   belong to this form through their form="bulk" attribute.
 #}
-<form id="bulk" method="post" action="/patterns/bulk" class="panel grey bulkbar stack"
+<form id="bulk" method="post" action="/patterns/bulk" class="bulkbar"
       x-show="selecting" x-cloak>
   <input type="hidden" name="all" :value="allValue">
   <template x-for="id in excluded" :key="id">
@@ -10,7 +10,8 @@
   </template>
   <div class="toolbar">
     <strong x-text="countText"></strong>
-    <button type="button" class="small" @click="selectAll" x-text="selectAllText"></button>
+    <button type="button" class="small" @click="selectAll" x-text="selectAllText"
+            title="Vybere všechny střihy odpovídající hledání a filtrům, i ty ještě nenačtené"></button>
     <button type="button" class="small" @click="clearSelection">Zrušit výběr</button>
   </div>
   <div class="toolbar">
@@ -38,8 +39,7 @@
           <button type="submit" name="action" value="add_tags" class="primary" :disabled="noTags">Přidat vybraným střihům</button>
           <button type="submit" name="action" value="remove_tags" :disabled="noTags">Odebrat vybraným střihům</button>
         </div>
-        <p class="wf-note">Zaškrtněte štítky libovolného druhu, pak je přidejte nebo odeberte všem
-          vybraným střihům. Nové štítky se zakládají v Nastavení → Seznamy.</p>
+        <p class="small muted">Nové štítky se zakládají v <a href="/settings">Nastavení</a>.</p>
       </div>
     </details>
     <details class="confirm right" x-show="hasSelection">
@@ -50,7 +50,4 @@
       </div>
     </details>
   </div>
-  <p class="wf-note">„Vybrat vše“ vybere všechny střihy odpovídající hledání a filtrům, i ty ještě
-    nenačtené. V režimu výběru vybírá klepnutí kamkoli na kartu. Změna hledání nebo filtrů výběr
-    zruší. Přesun do koše se potvrzuje a jde vrátit tlačítkem „Vrátit zpět“ ve zprávě nahoře.</p>
 </form>

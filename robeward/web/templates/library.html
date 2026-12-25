@@ -9,13 +9,13 @@
   <div class="page-head">
     <h1>Knihovna</h1>
     {% if not library_empty %}
-    <div class="toolbar lib-tools">
+    <div class="lib-tools">
       <input type="search" id="q" name="q" form="filters" value="{{ f.q }}" class="lib-search"
              placeholder="Hledat: název, štítek, poznámky…" aria-label="Hledat"
              autocomplete="off"
              hx-get="/" hx-include="#filters" hx-target="#results"
              hx-trigger="input changed delay:250ms, search" hx-sync="#filters:replace">
-      <label class="check">Řadit
+      <label class="check lib-sort"><span>Řadit</span>
         <select name="sort" form="filters" aria-label="Řazení"
                 hx-get="/" hx-include="#filters" hx-target="#results" hx-sync="#filters:replace">
           {% for key, label in sorts.items() %}
@@ -23,8 +23,8 @@
           {% endfor %}
         </select>
       </label>
-      <button type="button" class="filter-toggle" x-cloak @click="toggleDrawer"
-              x-text="drawerButtonText">Filtry</button>
+      <button type="button" class="filter-toggle" x-cloak @click="openDrawer"
+              aria-controls="filter-drawer" :aria-expanded="drawerOpen" x-text="drawerButtonText">Filtry</button>
       <button type="button" x-cloak @click="toggleSelecting" x-text="selectButtonText">Vybrat</button>
     </div>
     {% endif %}
@@ -33,9 +33,15 @@
   {% if library_empty %}
   {% include "partials/library_results.html" %}
   {% else %}
-  <div class="cols">
-    <aside class="lib-filters" :class="drawerClass" aria-label="Filtry">
+  <div class="lib-cols">
+    <div class="lib-backdrop" x-show="drawerOpen" x-cloak @click="closeDrawer"></div>
+    {# A sidebar on wide screens, a slide-in drawer on narrow ones. #}
+    <aside id="filter-drawer" class="lib-filters" :class="drawerClass" aria-label="Filtry" tabindex="-1"
+           @keydown.escape.window="closeDrawer">
       <div id="filters-wrap">{% include "partials/library_filters.html" %}</div>
+      <div class="drawer-foot">
+        <button type="button" class="primary" x-cloak @click="closeDrawer" x-text="showResultsText"></button>
+      </div>
     </aside>
 
     <section class="lib-main">

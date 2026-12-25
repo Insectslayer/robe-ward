@@ -44,6 +44,10 @@ DEFAULT_SORT = "added"
 #: Query parameter -> tag kind; OR within these facets.
 OR_FACETS = {"gt": "garment_type", "aud": "audience", "fab": "fabric"}
 FACET_LABELS = {"gt": "Typ oděvu", "aud": "Pro koho", "fab": "Látky", "tag": "Štítky"}
+#: Sidebar groups that start open; the others open when something in them is selected.
+OPEN_FACETS = {"gt", "aud"}
+#: Longer groups show this many of the most used entries; the rest is behind "Další (N)".
+FACET_TOP = 6
 
 
 # --- filters ------------------------------------------------------------------------------------
@@ -241,6 +245,20 @@ def tag_facet(conn: sqlite3.Connection, kind: str, selected: list[int],
     return [dict(r, checked=r["id"] in chosen, shown=shown.get(r["id"], 0)) for r in rows]
 
 
+def split_facet(entries: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Split a group into the entries always shown and those behind "Další (N)".
+
+    Shown are the ``FACET_TOP`` most used entries and every selected one, both parts in the
+    list's own order. Groups only slightly over the limit aren't split.
+    """
+    if len(entries) <= FACET_TOP + 2:
+        return entries, []
+    by_use = sorted(entries, key=lambda e: -e["n"])  # stable: ties keep the list's order
+    top_ids = {e["id"] for e in by_use[:FACET_TOP]} | {e["id"] for e in entries if e["checked"]}
+    return ([e for e in entries if e["id"] in top_ids],
+            [e for e in entries if e["id"] not in top_ids])
+
+
 def size_facet(conn: sqlite3.Connection, f: Filters, shown: dict[int, int] | None = None
                ) -> list[dict]:
     """Systems with their visible sizes used by active patterns (plus selected), with counts."""
@@ -290,6 +308,10 @@ def _filters_context(conn: sqlite3.Connection, f: Filters) -> dict:
     facets = [{"param": param, "label": FACET_LABELS[param],
                "entries": tag_facet(conn, kind, f.tags[param], tag_shown)}
               for param, kind in {**OR_FACETS, "tag": "general"}.items()]
+    for facet in facets:
+        facet["top"], facet["more"] = split_facet(facet["entries"])
+        facet["selected"] = len(f.tags[facet["param"]])
+        facet["open"] = facet["param"] in OPEN_FACETS or facet["selected"] > 0
     systems = size_facet(conn, f, size_shown)
     return {
         "total": count(conn, f),
