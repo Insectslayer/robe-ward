@@ -2,7 +2,7 @@
 
 /* --- toolbar ---------------------------------------------------------------------------------- */
 .lib-tools { flex: 1; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: flex-end; }
-.lib-tools .lib-search { flex: 1 1 8rem; max-width: 34rem; width: auto; margin: 0 auto 0 1.2rem;
+.lib-tools .lib-search { flex: 1 1 10rem; min-width: 0; max-width: 34rem; width: auto; margin: 0 auto 0 1.2rem;
   padding-left: 2.2rem; background: var(--bg) url("/static/img/search.svg") .65rem center / 1.1rem no-repeat; }
 .lib-sort { margin: 0; color: var(--muted); }
 .lib-sort select { width: auto; color: var(--fg); }
