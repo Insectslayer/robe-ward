@@ -2,8 +2,8 @@
 multi-select actions; plus the favorite toggle shared by library cards and the detail page.
 
 Query parameters (§8): ``q`` search text, ``gt``/``aud``/``fab`` tag ids (OR within the facet),
-``tag`` general tag ids (AND), ``sys`` size system + ``size`` size ids (any of them; a system
-alone means "has any size of it"), ``made`` 1/0, ``fav`` 1, ``sort`` added/name/updated,
+``tag`` general tag ids (AND), ``size`` size ids of any systems (OR), ``made`` 1/0, ``fav`` 1,
+``sort`` added/name/updated,
 ``page`` (1-based; a full page renders pages 1..page so the no-JS "Načíst další" link works).
 
 Bulk trash and its Undo: the flash cookie only carries a key and one number, so all patterns of
@@ -46,8 +46,6 @@ OR_FACETS = {"gt": "garment_type", "aud": "audience", "fab": "fabric"}
 FACET_LABELS = {"gt": "Typ oděvu", "aud": "Pro koho", "fab": "Látky", "tag": "Štítky"}
 #: Sidebar groups that start open; the others open when something in them is selected.
 OPEN_FACETS = {"gt", "aud"}
-#: Longer groups show this many of the most used entries; the rest is behind "Další (N)".
-FACET_TOP = 6
 
 
 # --- filters ------------------------------------------------------------------------------------
@@ -63,7 +61,6 @@ class Filters:
 
     q: str = ""
     tags: dict[str, list[int]] = field(default_factory=lambda: {k: [] for k in FACET_LABELS})
-    sys: str = ""
     size: list[int] = field(default_factory=list)
     made: str = ""
     fav: bool = False
@@ -79,11 +76,7 @@ class Filters:
             conn, [i for ids in wanted.values() for i in ids])}
         for param, kind in kinds.items():
             f.tags[param] = [i for i in wanted[param] if known.get(i) == kind]
-        sizes = sizes_model.get_sizes(conn, _ints(params.getlist("size")))
-        f.sys = (params.get("sys") or "").strip()
-        if not f.sys and sizes:
-            f.sys = sizes[0]["kind"]
-        f.size = [s["id"] for s in sizes if s["kind"] == f.sys]
+        f.size = [s["id"] for s in sizes_model.get_sizes(conn, _ints(params.getlist("size")))]
         f.made = params.get("made") if params.get("made") in ("0", "1") else ""
         f.fav = params.get("fav") == "1"
         f.sort = params.get("sort") if params.get("sort") in SORTS else DEFAULT_SORT
@@ -95,7 +88,7 @@ class Filters:
     def active(self) -> int:
         """How many filters (search included) are set."""
         return (bool(self.q) + sum(len(ids) for ids in self.tags.values())
-                + bool(self.sys) + bool(self.made) + self.fav)
+                + len(self.size) + bool(self.made) + self.fav)
 
     def query(self, page: int | None = None, sort: bool = True) -> str:
         pairs: list[tuple[str, str | int]] = []
@@ -103,8 +96,6 @@ class Filters:
             pairs.append(("q", self.q))
         for param in FACET_LABELS:
             pairs += [(param, i) for i in self.tags[param]]
-        if self.sys:
-            pairs.append(("sys", self.sys))
         pairs += [("size", i) for i in self.size]
         if self.made:
             pairs.append(("made", self.made))
@@ -128,8 +119,6 @@ class Filters:
             other.tags[param] = [i for i in other.tags[param] if i != tag_id]
         if "size" in remove:
             other.size = [i for i in other.size if i != remove["size"]]
-        if remove.get("sys"):
-            other.sys, other.size = "", []
         for name in ("q", "made"):
             if remove.get(name):
                 setattr(other, name, "")
@@ -159,10 +148,6 @@ class Filters:
             clauses.append(
                 f"p.id IN (SELECT pattern_id FROM pattern_sizes WHERE size_id IN ({marks}))")
             params += self.size
-        elif self.sys:
-            clauses.append("p.id IN (SELECT ps.pattern_id FROM pattern_sizes ps "
-                           "JOIN sizes s ON s.id = ps.size_id WHERE s.kind = ?)")
-            params.append(self.sys)
         if self.made:
             clauses.append("p.is_made = ?")
             params.append(int(self.made))
@@ -245,20 +230,6 @@ def tag_facet(conn: sqlite3.Connection, kind: str, selected: list[int],
     return [dict(r, checked=r["id"] in chosen, shown=shown.get(r["id"], 0)) for r in rows]
 
 
-def split_facet(entries: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Split a group into the entries always shown and those behind "Další (N)".
-
-    Shown are the ``FACET_TOP`` most used entries and every selected one, both parts in the
-    list's own order. Groups only slightly over the limit aren't split.
-    """
-    if len(entries) <= FACET_TOP + 2:
-        return entries, []
-    by_use = sorted(entries, key=lambda e: -e["n"])  # stable: ties keep the list's order
-    top_ids = {e["id"] for e in by_use[:FACET_TOP]} | {e["id"] for e in entries if e["checked"]}
-    return ([e for e in entries if e["id"] in top_ids],
-            [e for e in entries if e["id"] not in top_ids])
-
-
 def size_facet(conn: sqlite3.Connection, f: Filters, shown: dict[int, int] | None = None
                ) -> list[dict]:
     """Systems with their visible sizes used by active patterns (plus selected), with counts."""
@@ -283,8 +254,10 @@ def size_facet(conn: sqlite3.Connection, f: Filters, shown: dict[int, int] | Non
             systems.append({"kind": row["kind"], "sizes": []})
         systems[-1]["sizes"].append(dict(row, checked=row["id"] in chosen,
                                          shown=shown.get(row["id"], 0)))
-    if f.sys and f.sys not in [s["kind"] for s in systems]:
-        systems.append({"kind": f.sys, "sizes": []})
+    for system in systems:
+        system["selected"] = sum(s["checked"] for s in system["sizes"])
+        # A closed system is one line; no point in hiding the only one.
+        system["open"] = system["selected"] > 0 or len(systems) == 1
     return systems
 
 
@@ -309,7 +282,6 @@ def _filters_context(conn: sqlite3.Connection, f: Filters) -> dict:
                "entries": tag_facet(conn, kind, f.tags[param], tag_shown)}
               for param, kind in {**OR_FACETS, "tag": "general"}.items()]
     for facet in facets:
-        facet["top"], facet["more"] = split_facet(facet["entries"])
         facet["selected"] = len(f.tags[facet["param"]])
         facet["open"] = facet["param"] in OPEN_FACETS or facet["selected"] > 0
     systems = size_facet(conn, f, size_shown)
@@ -338,15 +310,11 @@ def active_chips(f: Filters, facets: list[dict], systems: list[dict]) -> list[di
             if t["checked"]:
                 chips.append({"label": facet["label"], "text": t["name"], "color": t["color"],
                               "url": f.without(tag=(facet["param"], t["id"]))})
-    if f.sys:
-        sizes = [s for system in systems if system["kind"] == f.sys
-                 for s in system["sizes"] if s["checked"]]
-        if not sizes:
-            chips.append({"label": "Velikost", "text": f"{f.sys} (jakákoli)",
-                          "url": f.without(sys=True)})
-        for s in sizes:
-            chips.append({"label": "Velikost", "text": f"{f.sys} {s['label']}",
-                          "color": s["color"], "url": f.without(size=s["id"])})
+    for system in systems:
+        for s in system["sizes"]:
+            if s["checked"]:
+                chips.append({"label": "Velikost", "text": f"{system['kind']} {s['label']}",
+                              "color": s["color"], "url": f.without(size=s["id"])})
     return chips
 
 

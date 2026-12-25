@@ -4,7 +4,7 @@
 #}
 <input type="hidden" name="query" value="{{ f.query() }}" form="bulk">
 <div id="results-meta" class="results-head" data-total="{{ total }}" data-q="{{ f.q }}"
-     data-sys="{{ f.sys }}" data-active="{{ f.active - (1 if f.q else 0) }}">
+     data-active="{{ f.active - (1 if f.q else 0) }}">
   {% if not library_empty %}
   <span class="muted">{{ plural(total, 'střih', 'střihy', 'střihů') }}{% if f.active %}
     <span title="celkem v knihovně">({{ library_total }})</span>{% endif %}</span>

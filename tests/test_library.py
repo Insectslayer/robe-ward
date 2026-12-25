@@ -111,13 +111,11 @@ def test_general_tags_are_and(client, conn, lib):
 
 def test_size_filter(client, conn, lib):
     eu40, eu46 = size(conn, "EU", "40"), size(conn, "EU", "46")
-    assert grid(client, f"sys=EU&size={eu40}") == ["Šaty Ella"]
-    assert grid(client, f"sys=EU&size={eu40}&size={eu46}") == ["Hugo", "Šaty Ella"]
-    # A system alone: any size of it.
-    assert grid(client, "sys=EU") == ["Hugo", "Šaty Ella"]
-    # Sizes of another system than `sys` are ignored; without `sys` the sizes pick it.
-    assert grid(client, f"sys=Dětské&size={eu40}") == ["Cora"]
-    assert grid(client, f"size={eu46}") == ["Hugo"]
+    assert grid(client, f"size={eu40}") == ["Šaty Ella"]
+    assert grid(client, f"size={eu40}&size={eu46}") == ["Hugo", "Šaty Ella"]
+    # Sizes of different systems combine with OR too.
+    assert grid(client, f"size={eu40}&size={size(conn, 'Mezinárodní', 'M')}") == [
+        "Chloe", "Šaty Ella"]
 
 
 def test_made_and_favorite(client, lib):
@@ -180,8 +178,8 @@ def test_facets_counts_exclude_trash_and_hidden(client, conn, lib):
     assert re.search(r"Šaty</span>\s*<span class=\"muted small\"[^>]*>1</span>", facet)
     assert re.search(r"Top</span>\s*<span class=\"muted small\"[^>]*>1</span>", facet)
     assert "Sukně" not in facet  # unused
-    assert "Dětské" not in html[html.index('name="sys"'):html.index("</select>",
-                                                                        html.index('name="sys"'))]
+    assert 'data-keep="size-EU"' in html
+    assert 'data-keep="size-Dětské"' not in html  # only used in the trash
     conn.execute("UPDATE tags SET is_hidden = 1 WHERE slug = 'shirt'")
     html = client.get("/").text
     facet = html[html.index("Typ oděvu"):html.index("Pro koho")]
@@ -310,20 +308,6 @@ def test_active_filter_chips_remove_one_filter(client, conn, lib):
     assert "active-filters" not in client.get("/").text
 
 
-def test_split_facet_keeps_most_used_and_selected():
-    def entry(i, n, checked=False):
-        return {"id": i, "n": n, "checked": checked}
-
-    short = [entry(i, 1) for i in range(library.FACET_TOP + 2)]
-    assert library.split_facet(short) == (short, [])
-    entries = [entry(i, 1) for i in range(12)]
-    entries[9]["n"] = 5  # most used, near the end of the list
-    entries[11]["checked"] = True
-    top, more = library.split_facet(entries)
-    assert [e["id"] for e in top] == [0, 1, 2, 3, 4, 9, 11]  # still in the list's order
-    assert [e["id"] for e in more] == [5, 6, 7, 8, 10]
-
-
 def test_filter_groups_open_when_something_is_selected(client, conn, lib):
     def is_open(html, key):
         return re.search(rf'<details class="facet" data-keep="{key}" (open)?', html)[1] == "open"
@@ -331,3 +315,7 @@ def test_filter_groups_open_when_something_is_selected(client, conn, lib):
     html = client.get("/").text
     assert is_open(html, "gt") and is_open(html, "aud") and not is_open(html, "fab")
     assert is_open(client.get(f"/?fab={tag(conn, 'fabric', 'Len')}").text, "fab")
+    # Size systems start closed, except the one with a selected size.
+    assert not re.search(r'data-keep="size-[^"]+" open', html)
+    html = client.get(f"/?size={size(conn, 'EU', '40')}").text
+    assert 'data-keep="size-EU" open' in html and 'data-keep="size-Mezinárodní" >' in html

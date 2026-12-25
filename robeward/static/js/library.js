@@ -1,5 +1,5 @@
 // Robe Ward – library page (docs/SPEC.md §6.1): selection mode, "select all matching", the
-// bulk action bar, the size-system picker and the filter drawer on narrow screens.
+// bulk action bar and the filter drawer on narrow screens.
 //
 // The selection lives in the DOM: each card has a checkbox `name="ids" form="bulk"`, so the
 // bulk form submits the checked cards natively. "Vybrat vše (N)" switches to all-matching mode:
@@ -36,12 +36,9 @@
     tagCount: 0,
     drawerOpen: false,
     activeFilters: 0,
-    sys: "",
 
     init() {
       this.readTotal();
-      const sysSelect = this.$root.querySelector('select[name="sys"]');
-      if (sysSelect) this.sys = sysSelect.value;
       document.body.addEventListener("htmx:afterSettle", (event) => this.afterSettle(event));
       document.body.addEventListener("htmx:oobBeforeSwap", (event) => this.keepOpenGroups(event));
       // Selection mode: a click anywhere on a card (except the favorite star) selects it.
@@ -169,33 +166,25 @@
     },
 
     // --- filters ----------------------------------------------------------------------------
-    // After a filter chip was removed: the search box (outside the swapped sidebar) and the
-    // size-system state must follow the server's view of the filters.
+    // After a filter chip was removed: the search box is outside the swapped sidebar and must
+    // follow the server's view of the filters.
     syncControls() {
       const meta = document.getElementById("results-meta");
       if (!meta) return;
       const search = document.getElementById("q");
       if (search && document.activeElement !== search) search.value = meta.dataset.q || "";
-      this.sys = meta.dataset.sys || "";
-    },
-
-    sysChanged(event) {
-      this.sys = event.target.value;
-      // Sizes of other systems no longer apply (runs before htmx sends the form).
-      for (const box of this.$root.querySelectorAll('input[name="size"]')) {
-        const list = box.closest("[data-sys]");
-        if (list && list.dataset.sys !== this.sys) box.checked = false;
-      }
     },
 
     // The server doesn't know which filter groups are open: copy that from the sidebar being
     // replaced to the new one before it is shown.
     keepOpenGroups(event) {
       if (event.detail.target.id !== "filters-wrap") return;
+      const open = {};
+      for (const old of event.detail.target.querySelectorAll("details[data-keep]")) {
+        open[old.dataset.keep] = old.open;
+      }
       for (const group of event.detail.fragment.querySelectorAll("details[data-keep]")) {
-        const old = event.detail.target.querySelector(
-          'details[data-keep="' + group.dataset.keep + '"]');
-        if (old) group.open = old.open;
+        if (group.dataset.keep in open) group.open = open[group.dataset.keep];
       }
     },
 

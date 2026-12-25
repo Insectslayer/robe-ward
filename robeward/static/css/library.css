@@ -2,7 +2,7 @@
 
 /* --- toolbar ---------------------------------------------------------------------------------- */
 .lib-tools { flex: 1; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: flex-end; }
-.lib-tools .lib-search { flex: 1 1 14rem; max-width: 34rem; width: auto; margin: 0 auto 0 1.2rem;
+.lib-tools .lib-search { flex: 1 1 11rem; max-width: 34rem; width: auto; margin: 0 auto 0 1.2rem;
   padding-left: 2.2rem; background: var(--bg) url("/static/img/search.svg") .65rem center / 1.1rem no-repeat; }
 .lib-sort { margin: 0; color: var(--muted); }
 .lib-sort select { width: auto; color: var(--fg); }
@@ -20,12 +20,12 @@
 
 .facet { border-top: 1px solid var(--line); padding: .15rem 0; }
 .facet-status { border-top: 0; padding: 0 0 .5rem; }
-.facet > summary { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; font-weight: 600;
+.lib-filters details > summary { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; font-weight: 600;
   cursor: pointer; list-style: none; border-radius: var(--radius-small); }
-.facet > summary::-webkit-details-marker { display: none; }
-.facet > summary::after { content: ""; width: .45rem; height: .45rem; margin: 0 .3rem 0 auto; flex: none;
+.lib-filters details > summary::-webkit-details-marker { display: none; }
+.lib-filters details > summary::after { content: ""; width: .45rem; height: .45rem; margin: 0 .3rem 0 auto; flex: none;
   border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-.1rem, -.1rem); }
-.facet[open] > summary::after { transform: rotate(225deg) translate(-.1rem, -.1rem); }
+.lib-filters details[open] > summary::after { transform: rotate(225deg) translate(-.1rem, -.1rem); }
 .facet[open] { padding-bottom: .7rem; }
 .facet-selected { min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: var(--accent);
   color: var(--on-accent); font-size: .75rem; line-height: 1.3rem; text-align: center; }
@@ -37,10 +37,10 @@
 /* Entries without a color are plain text here; only colored tags look like chips. */
 .facet-entry .chip:not([class*="color--"]) { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; }
 .facet-entry > .muted { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.facet-more > summary { padding: .3rem 0; font-size: .87rem; color: var(--accent-hover); cursor: pointer; }
 
-/* Sizes: a wrapping row of toggles. */
-.size-list { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+/* Sizes: one collapsible group per size system, each a wrapping row of toggles. */
+.lib-filters .size-system-filter > summary { padding: .35rem 0; font-weight: normal; }
+.size-list { display: flex; flex-wrap: wrap; gap: .35rem; padding: .2rem 0 .6rem; }
 .size-list .facet-entry { position: relative; gap: .35rem; padding: .25rem .6rem; border: 1px solid #cbc6bf;
   border-radius: var(--radius-small); }
 .size-list .facet-entry:hover { box-shadow: none; }
@@ -62,6 +62,7 @@
 @media (max-width: 1000px) {
   .lib-cols { grid-template-columns: minmax(0, 1fr); }
   .filter-toggle { display: inline-flex; }
+  .lib-sort span { display: none; }
   .lib-backdrop { display: block; position: fixed; inset: 0; z-index: 20; background: rgba(31, 36, 48, .4); }
   .lib-filters { position: fixed; inset: 0 auto 0 0; z-index: 21; width: min(21rem, 88vw); max-height: none;
     border: 0; border-radius: 0; box-shadow: var(--shadow-pop); display: flex; flex-direction: column;
@@ -80,7 +81,6 @@
   .lib-tools { justify-content: flex-start; flex-basis: 100%; }
   .lib-tools .lib-search { flex-basis: 100%; max-width: none; margin: 0; }
   .lib-sort { margin-right: auto; }
-  .lib-sort span { display: none; }
   .library .grid { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 1.2rem .9rem; }
 }
 @media (prefers-reduced-motion: reduce) { .lib-filters, .card .cover { transition: none; } }

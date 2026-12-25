@@ -43,13 +43,7 @@
       {% if facet.param == 'tag' and facet.entries | length > 1 %}
       <p class="muted small facet-hint">Střih musí mít všechny vybrané štítky.</p>
       {% endif %}
-      {% for t in facet.top %}{{ facet_entry(facet.param, t, t.name) }}{% endfor %}
-      {% if facet.more %}
-      <details class="facet-more" data-keep="{{ facet.param }}-more">
-        <summary>Další ({{ facet.more | length }})</summary>
-        {% for t in facet.more %}{{ facet_entry(facet.param, t, t.name) }}{% endfor %}
-      </details>
-      {% endif %}
+      {% for t in facet.entries %}{{ facet_entry(facet.param, t, t.name) }}{% endfor %}
     </div>
   </details>
   {% endif %}
@@ -57,17 +51,14 @@
 
   {% if size_systems %}
   <details class="facet" data-keep="size" open>
-    <summary>Velikost {{ selected_count(f.size | length or (1 if f.sys else 0)) }}</summary>
-    <select id="f-sys" name="sys" aria-label="Soustava velikostí" @change="sysChanged">
-      <option value="">Vyberte soustavu…</option>
-      {% for s in size_systems %}
-      <option value="{{ s.kind }}" {% if s.kind == f.sys %}selected{% endif %}>{{ s.kind }}</option>
-      {% endfor %}
-    </select>
+    <summary>Velikost {{ selected_count(f.size | length) }}</summary>
     {% for s in size_systems %}
-    <div class="size-list" data-sys="{{ s.kind }}" role="group" aria-label="{{ s.kind }}" x-show="sys === $el.dataset.sys">
-      {% for size in s.sizes %}{{ facet_entry('size', size, size.label) }}{% endfor %}
-    </div>
+    <details class="size-system-filter" data-keep="size-{{ s.kind }}" {% if s.open %}open{% endif %}>
+      <summary>{{ s.kind }} {{ selected_count(s.selected) }}</summary>
+      <div class="size-list" role="group" aria-label="{{ s.kind }}">
+        {% for size in s.sizes %}{{ facet_entry('size', size, size.label) }}{% endfor %}
+      </div>
+    </details>
     {% endfor %}
   </details>
   {% endif %}

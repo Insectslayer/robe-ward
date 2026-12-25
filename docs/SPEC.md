@@ -380,14 +380,13 @@ In the Czech UI the cover is called **náhled**.
   - Each facet is a collapsible group. Garment type, audience and size start open, fabric and tags
     closed unless something in them is selected; a closed or open group shows how many of its
     entries are selected. Groups stay open or closed when the results are refreshed.
-  - Groups with more than 8 entries show the 6 most used and all selected ones; the rest is behind
-    **Další (N)**.
   - Tags without a color are plain text here, and sizes are neutral toggles, to keep it quiet.
   - Garment type (multi-select, OR).
   - Audience (multi-select, OR).
   - Fabric (multi-select, OR).
   - Tags (multi-select; AND, since general tags are usually refinements).
-  - **Size:** pick a size system and one or more sizes → patterns that include any of them.
+  - **Size:** one collapsible list per size system, closed unless one of its sizes is selected (or it
+    is the only system). Sizes can be ticked across systems; patterns that include any of them match.
   - Made / not made, favorites only.
   - The facets list only entries in use by active patterns (plus any that are selected); hidden
     entries are not offered. Each entry shows its count: without filters the number of active
@@ -395,8 +394,8 @@ In the Czech UI the cover is called **náhled**.
     patterns among those currently shown, then all active patterns in parentheses. The results
     header shows the pattern count the same way, e.g. "5 střihů (16)".
   - The sidebar is refreshed together with the results, so its counts and ticks stay current.
-- **Active filters** are shown as chips above the grid (search text, status, each tag, the size
-  system or each size), each with a × that removes just that filter; with two or more chips a
+- **Active filters** are shown as chips above the grid (search text, status, each tag and
+  size), each with a × that removes just that filter; with two or more chips a
   **Zrušit vše** link clears them all.
 - **Sort:** recently added (default), name, recently updated. Search results follow the chosen sort
   too; there is no relevance ranking.
@@ -781,7 +780,7 @@ HTML pages (full page or htmx partial depending on the `HX-Request` header):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/` | Library grid (query params: `q`, `gt`, `aud`, `fab`, `tag`, `sys`, `size`, `made`, `fav`, `sort`, `page`). |
+| GET | `/` | Library grid (query params: `q`, `gt`, `aud`, `fab`, `tag`, `size`, `made`, `fav`, `sort`, `page`). |
 | GET | `/patterns/new` | Add form. |
 | POST | `/patterns` | Create. |
 | GET | `/patterns/{id}` | Detail. |
