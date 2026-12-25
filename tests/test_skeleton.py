@@ -133,3 +133,11 @@ def test_no_external_resources(client):
     html = client.get("/").text
     for url in re.findall(r'(?:src|href)="([^"]+)"', html):
         assert not url.startswith(("http:", "https:", "//")), url
+
+
+def test_static_files_are_revalidated(client):
+    """An updated stylesheet must show up without a forced reload."""
+    first = client.get("/static/css/app.css")
+    assert first.headers["cache-control"] == "no-cache"
+    again = client.get("/static/css/app.css", headers={"if-none-match": first.headers["etag"]})
+    assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"
