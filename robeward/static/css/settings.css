@@ -1,6 +1,6 @@
 /* Settings → Lists (docs/SPEC.md §6.7). Wireframe styles on top of app.css. */
 
-.tabs { display: flex; gap: .2rem; flex-wrap: wrap; border-bottom: 2px solid var(--line-strong); margin-bottom: 1rem; }
+.tabs { display: flex; gap: .2rem; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
 .tabs a { text-decoration: none; padding: .45rem .9rem; border: 1px solid var(--line); border-bottom: 0;
   border-radius: var(--radius) var(--radius) 0 0; background: var(--panel); }
 .tabs a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -10,7 +10,7 @@
 
 .vocab td { vertical-align: middle; }
 .vocab tr.is-hidden td { color: var(--muted); background: #fafafa; }
-.vocab tr:target td { background: #fffbe6; }
+.vocab tr:target td { background: var(--accent-soft); }
 .vocab .row-actions { display: flex; gap: .3rem; flex-wrap: wrap; align-items: flex-start; }
 .vocab .row-actions details.confirm[open] > div { min-width: 16rem; }
 
@@ -27,7 +27,7 @@
   max-width: 80vw; background: #fff; border: 1px solid var(--line-strong); border-radius: var(--radius);
   box-shadow: 0 4px 12px rgba(0, 0, 0, .18); }
 .swatch-btn { padding: .15rem; border-radius: 50%; border: 2px solid transparent; background: none; }
-.swatch-btn:hover { background: #ececec; }
+.swatch-btn:hover { background: var(--hover); }
 .swatch-btn[aria-pressed="true"] { border-color: var(--accent); }
 
 .system h2 { margin: 0; }

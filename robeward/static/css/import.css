@@ -11,7 +11,7 @@
 .tag-field .chips { align-items: center; }
 .tag-input { width: 9rem; padding: .1rem .3rem; font-size: .85rem; }
 
-.import-toolbar { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.import-toolbar { position: sticky; top: 0; z-index: 2; background: var(--page); padding: .5rem 0; border-bottom: 1px solid var(--line); }
 
 .import-tree { margin: .6rem 0 1rem; }
 .import-item.indent-1 { margin-left: 1.2rem; }

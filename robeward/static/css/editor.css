@@ -13,9 +13,9 @@
 }
 .md-editor .editor-btn.mono { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: .85rem; }
 .md-editor .editor-sep { width: 1px; align-self: stretch; margin: .2rem .15rem; background: var(--line); }
-.md-editor .editor-bar button[aria-pressed="true"]:hover { background: #444; }
+.md-editor .editor-bar button[aria-pressed="true"]:hover { background: var(--accent-hover); }
 .md-editor textarea { display: block; font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: .9rem; }
-.md-editor:focus-within { outline: 2px solid #b9b9b9; outline-offset: 0; }
+.md-editor:focus-within { outline: 2px solid var(--focus); outline-offset: 0; }
 
 /* --- rich surface ----------------------------------------------------------------------------- */
 .editor-rich { min-height: 9rem; cursor: text; background: #fff; }

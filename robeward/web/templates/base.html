@@ -11,15 +11,17 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/">Robe Ward</a>
+    <a class="brand" href="/"><img src="/static/img/icon.svg" alt="">Robe Ward</a>
     <nav class="topnav" aria-label="Hlavní navigace">
       {% set section = section | default('') %}
       <a href="/" {% if section == 'library' %}aria-current="page"{% endif %}>Knihovna</a>
-      <a href="/patterns/new" {% if section == 'new' %}aria-current="page"{% endif %}>Přidat střih</a>
-      <a href="/import" {% if section == 'import' %}aria-current="page"{% endif %}>Hromadný import</a>
       <a href="/trash" {% if section == 'trash' %}aria-current="page"{% endif %}>Koš</a>
       <a href="/settings" {% if section == 'settings' %}aria-current="page"{% endif %}>Nastavení</a>
     </nav>
+    <div class="topbar-actions">
+      <a class="button" href="/import" {% if section == 'import' %}aria-current="page"{% endif %}>Hromadný import</a>
+      <a class="button primary" href="/patterns/new" {% if section == 'new' %}aria-current="page"{% endif %}>Přidat střih</a>
+    </div>
   </header>
 
   {% if flash %}
