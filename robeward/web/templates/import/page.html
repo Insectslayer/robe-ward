@@ -124,11 +124,10 @@
                   <select :class="fieldClass(item, 'cover')" :disabled="isLocked(item)" @change="setCover(item, $event)">
                     <option value="" :selected="!item.cover">bez náhledu</option>
                     <template x-for="opt in item.cover_options" :key="opt.path">
-                      <option :value="opt.path" :selected="opt.path === item.cover" x-text="coverOptionLabel(opt)"></option>
+                      <option :value="opt.path" :selected="opt.path === item.cover" x-text="opt.name"></option>
                     </template>
                   </select>
                 </label>
-                <p class="wf-note" x-show="item.cover_only">Náhled se vytvoří z tohoto souboru, samotný soubor se neuloží.</p>
 
                 <button type="button" class="link small" @click="toggleExpanded(item)" x-text="filesLabel(item)"></button>
                 <table class="import-files" x-show="isExpanded(item)">
@@ -148,14 +147,12 @@
                           </select>
                         </td>
                         <td class="small">
-                          <span class="badge" x-show="f.cover_only">jen náhled</span>
-                          <span class="badge" x-show="f.is_cover && f.import">náhled</span>
+                          <span class="badge" x-show="f.is_cover">náhled</span>
                           <span class="badge status-warn" x-show="f.duplicate" :title="duplicateTitle(f)" x-text="duplicateText(f)"></span>
                           <span :class="uploadClass(f)" x-text="uploadStateText(f)"></span>
                           <button type="button" class="small" x-show="uploadFailed(f)" @click="retryUpload(f)">Zkusit znovu</button>
                         </td>
                         <td class="small nowrap">
-                          <button type="button" class="link" x-show="f.can_be_cover && !isLocked(item)" @click="coverOnly(item, f)">Jen jako náhled</button>
                           <button type="button" class="link" x-show="canSplitOut(item, f)" @click="splitOut(f)">Oddělit</button>
                         </td>
                       </tr>

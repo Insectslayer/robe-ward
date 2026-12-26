@@ -27,12 +27,12 @@ def run(config, monkeypatch, tmp_path, capsys):
 
 @pytest.fixture
 def library(conn, config):
-    """A pattern with a 2-page PDF, an image, a text file and a cover."""
+    """A pattern with a 2-page PDF, an image, and a text file; the image is the cover."""
     pid = create_pattern(conn, config, "Ella",
                          files={"návod.pdf": pdfs.a4_pdf(pages=2), "foto.png": pdfs.png_bytes(),
                                 "poznámky.txt": pdfs.utf8_text()},
                          cover="foto.png")
-    return {r["original_filename"] if r["kind"] != "cover" else "cover": r
+    return {r["original_filename"]: r
             for r in files_model.list_files(conn, pid)} | {"pid": pid}
 
 
@@ -97,7 +97,7 @@ def test_check_reports_and_fixes(run, conn, config, library):
     assert not (config.library_dir / "777").exists()
     assert not (config.thumbs_dir / "555").exists()
     # The good files are untouched.
-    for name in ("foto.png", "poznámky.txt", "cover"):
+    for name in ("foto.png", "poznámky.txt"):
         assert files_model.file_abspath(config, library[name]).is_file()
 
     code, out = run("check")
@@ -150,14 +150,14 @@ def test_thumbs_size_and_rebuild(run, config, library):
     code, out = run("thumbs", "--rebuild")
     assert code == 0, out
     assert not stale.exists()
-    pdf, cover = library["návod.pdf"], library["cover"]
+    pdf, cover = library["návod.pdf"], library["foto.png"]
     pdf_dir = config.thumbs_dir / str(pdf["id"])
     assert sorted(p.name for p in pdf_dir.iterdir()) == [
         "p1-160.webp", "p1-320.webp", "p2-160.webp", "p2-320.webp"]
-    assert [p.name for p in (config.thumbs_dir / str(cover["id"])).iterdir()] == ["p1-640.webp"]
-    # Images and text files have no strip thumbnails.
-    assert not (config.thumbs_dir / str(library["foto.png"]["id"])).exists()
-    assert "Vykresleno: 5 náhledů" in out
+    assert sorted(p.name for p in (config.thumbs_dir / str(cover["id"])).iterdir()) == [
+        "p1-320.webp", "p1-640.webp"]
+    assert not (config.thumbs_dir / str(library["poznámky.txt"]["id"])).exists()
+    assert "Vykresleno: 6 náhledů" in out
     assert "Ella – návod.pdf: 4 náhledy" in out
 
 

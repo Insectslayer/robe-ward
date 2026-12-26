@@ -242,12 +242,12 @@ def _inspect(conn: sqlite3.Connection, staged_id: str, path: Path, name: str, re
 
 
 def find_duplicates(conn: sqlite3.Connection, sha256: str) -> list[dict[str, Any]]:
-    """Patterns that already have a file with this hash (covers excluded), one entry each."""
+    """Patterns that already have a file with this hash, one entry each."""
     rows = conn.execute(
         """
         SELECT p.id AS pattern_id, p.name AS pattern_name, p.deleted_at IS NOT NULL AS in_trash
         FROM patterns p
-        WHERE p.id IN (SELECT pattern_id FROM pattern_files WHERE sha256 = ? AND kind != 'cover')
+        WHERE p.id IN (SELECT pattern_id FROM pattern_files WHERE sha256 = ?)
         ORDER BY p.name COLLATE LOCALE, p.id
         """,
         (sha256,),

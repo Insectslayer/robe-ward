@@ -10,9 +10,9 @@ Files and the cover are given as plain, JSON-friendly values:
 - changes of existing files (``update``): ``{"add": [new file, ...], "edit": [{"file_id": 3,
   "kind": "other", "label": "..."}], "remove": [file ids], "replace": [{"file_id": 3,
   "staged_id": "..."}]}``;
-- the cover: ``None``/``"keep"`` (no change), ``"remove"``, ``{"staged_id": "..."}`` (an
-  uploaded image or PDF, also one that isn't imported as a file — "Jen jako náhled"), or
-  ``{"file_id": 3}`` (an existing file of the pattern).
+- the cover, always one of the pattern's PDFs or images (§5.6): ``None``/``"keep"`` (no change;
+  removing the cover's file leaves the pattern without a cover), ``"remove"``,
+  ``{"staged_id": "..."}`` (one of the new files), or ``{"file_id": 3}`` (an existing file).
 
 Errors: ``ValidationError`` (field → Czech message; file errors under ``files`` and
 ``file:<staged_id or file_id>``, cover errors under ``cover``), ``staging.MissingUploads``
@@ -23,10 +23,9 @@ import sqlite3
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict
 
-from robeward import covers, db, filetypes, search, staging, storage, thumbs
+from robeward import db, filetypes, search, staging, storage, thumbs
 from robeward.config import Config
 from robeward.models import ConflictError, NotFound, ValidationError, next_timestamp
 from robeward.models import files as files_model
@@ -148,7 +147,7 @@ def detail(conn: sqlite3.Connection, pattern_id: int, sort: str = "kind",
     """Everything the detail page shows, or ``None``.
 
     ``{"pattern": row, "in_trash": bool, "tags": {kind: [tag]}, "sizes": [{kind, sizes}],
-    "size_summary": "EU 34–52", "files": [file] (cover included; ``sort`` "kind" or "name"),
+    "size_summary": "EU 34–52", "files": [file] (``sort`` "kind" or "name"),
     "cover": file | None}``. Tags and sizes carry ``color`` (slug); files are
     ``files.enrich``-ed.
     """
@@ -164,7 +163,7 @@ def detail(conn: sqlite3.Connection, pattern_id: int, sort: str = "kind",
         "sizes": sizes,
         "size_summary": sizes_model.summary(sizes),
         "files": files,
-        "cover": next((f for f in files if f["kind"] == "cover"), None),
+        "cover": next((f for f in files if f["is_cover"]), None),
     }
 
 
@@ -180,18 +179,17 @@ class _Plan:
     edit: list[tuple[dict, str, str | None]] = field(default_factory=list)
     remove: list[dict] = field(default_factory=list)
     replace: list[tuple[dict, staging.StagedFile]] = field(default_factory=list)
-    cover: Literal["keep", "remove"] | tuple[bytes, str] = "keep"
+    #: ``"staged"`` + staged id of a file in ``add``, or ``"file"`` + id of an existing file.
+    cover: Literal["keep", "remove"] | tuple[str, Any] = "keep"
 
     def error(self, key: str, message: str) -> None:
         self.errors.setdefault(key, message)
         self.errors.setdefault("files" if key.startswith("file:") else key, message)
 
 
-def _staged_ids(files: Iterable[Mapping], changes: Mapping, cover: CoverSpec) -> list[str]:
+def _staged_ids(files: Iterable[Mapping], changes: Mapping) -> list[str]:
     ids = [str(f["staged_id"]) for f in files]
     ids += [str(r["staged_id"]) for r in changes.get("replace", [])]
-    if isinstance(cover, Mapping) and "staged_id" in cover:
-        ids.append(str(cover["staged_id"]))
     return ids
 
 
@@ -216,7 +214,7 @@ def _plan_existing(plan: _Plan, changes: Mapping, existing: dict[int, dict],
 
     def lookup(file_id: Any) -> dict | None:
         row = existing.get(_int(file_id))
-        if row is None or row["kind"] == "cover":
+        if row is None:
             plan.error(f"file:{file_id}", "Soubor u tohoto střihu neexistuje.")
             return None
         return row
@@ -255,44 +253,28 @@ def _int(value: Any) -> int | None:
         return None
 
 
-def _cover_source(cover: CoverSpec, staged: dict, existing: dict[int, dict],
-                  replaced: dict[int, staging.StagedFile],
-                  config: Config) -> tuple[Path, str, str] | None:
-    """(path, type, name) of the cover source, or ``None`` if the spec doesn't name one."""
-    if not isinstance(cover, Mapping):
-        return None
-    if "staged_id" in cover:
-        item = staged[str(cover["staged_id"])]
-        return item.path, item.type, item.original_name
-    row = existing.get(_int(cover.get("file_id")))
-    if row is None or row["kind"] == "cover":
-        return None
-    if row["id"] in replaced:  # the replacement content is what the file will hold
-        item = replaced[row["id"]]
-        return item.path, item.type, item.original_name
-    return files_model.file_abspath(config, row), row["type"], row["original_filename"] or ""
-
-
-def _plan_cover(plan: _Plan, cover: CoverSpec, staged: dict, existing: dict[int, dict],
-                config: Config, cover_optional: bool) -> None:
+def _plan_cover(plan: _Plan, cover: CoverSpec, existing: dict[int, dict]) -> None:
+    """Resolve the cover to one of the files the pattern will have after the save."""
     if cover in (None, "keep"):
         return
     if cover == "remove":
         plan.cover = "remove"
         return
-    replaced = {row["id"]: item for row, item in plan.replace}
-    source = _cover_source(cover, staged, existing, replaced, config)
-    if source is None or source[1] not in filetypes.COVER_SOURCE_TYPES:
-        plan.error("cover", "Náhled lze vytvořit jen z obrázku nebo PDF.")
-        return
-    if plan.errors:
-        return  # don't spend time rendering when the save fails anyway
-    path, file_type, name = source
-    try:
-        plan.cover = (covers.make_cover(path, file_type, name), name)
-    except covers.CoverError as exc:
-        if not cover_optional:
-            plan.error("cover", exc.message)
+    file_type = None
+    if isinstance(cover, Mapping) and "staged_id" in cover:
+        key = str(cover["staged_id"])
+        file_type = next((item.type for item, _, _ in plan.add if item.id == key), None)
+        plan.cover = ("staged", key)
+    elif isinstance(cover, Mapping):
+        row = existing.get(_int(cover.get("file_id")))
+        if row is not None and row["id"] not in {r["id"] for r in plan.remove}:
+            replacement = next((i for r, i in plan.replace if r["id"] == row["id"]), None)
+            file_type = replacement.type if replacement else row["type"]
+            plan.cover = ("file", row["id"])
+    if file_type is None:
+        plan.error("cover", "Náhledem může být jen některý ze souborů střihu.")
+    elif file_type not in filetypes.COVER_SOURCE_TYPES:
+        plan.error("cover", "Náhledem může být jen PDF nebo obrázek.")
 
 
 # --- writing ------------------------------------------------------------------------------------
@@ -319,13 +301,15 @@ def _apply_files(conn: sqlite3.Connection, config: Config, pattern_id: int, plan
                      (kind, " ".join((label or "").split()) or None, row["id"]))
     for row, item in plan.replace:
         files_model.replace_with(conn, config, row, item, journal)
+    added = {}
     for item, kind, label in plan.add:
-        files_model.add_content(conn, config, pattern_id, item, kind, label, journal)
+        added[item.id] = files_model.add_content(conn, config, pattern_id, item, kind, label,
+                                                 journal)
     if plan.cover == "remove":
-        covers.remove_cover(conn, config, pattern_id, journal=journal)
+        files_model.set_cover(conn, pattern_id, None)
     elif isinstance(plan.cover, tuple):
-        data, name = plan.cover
-        covers.store_cover(conn, config, pattern_id, data, name, journal)
+        source, key = plan.cover
+        files_model.set_cover(conn, pattern_id, added[key] if source == "staged" else key)
 
 
 def create(
@@ -334,23 +318,17 @@ def create(
     data: PatternInput,
     files: Iterable[NewFile] = (),
     cover: CoverSpec = None,
-    *,
-    cover_optional: bool = False,
 ) -> int:
     """Create a pattern with files from the staging area and an optional cover; returns its id.
 
-    With ``cover_optional`` (bulk import) a cover that can't be generated is skipped instead of
-    failing the save; check ``detail(...)["cover"]`` to warn. Import markers are the caller's
-    business (``staging.mark_imported``).
+    Import markers are the caller's business (``staging.mark_imported``).
     """
     files = list(files)
-    staged = staging.require_staged(config, _staged_ids(files, {}, cover))
+    staged = staging.require_staged(config, _staged_ids(files, {}))
     data = data.cleaned()
     plan = _Plan(errors=data.validate())
     _plan_new(plan, files, staged)
-    if isinstance(cover, Mapping) and "file_id" in cover:
-        plan.error("cover", "Náhled lze vytvořit jen z nahraného souboru.")
-    _plan_cover(plan, cover, staged, {}, config, cover_optional)
+    _plan_cover(plan, cover, {})
     if plan.errors:
         raise ValidationError(plan.errors)
     with files_model.file_transaction(conn) as journal:
@@ -379,8 +357,6 @@ def update(
     expected_updated_at: str | None,
     file_changes: FileChanges | None = None,
     cover_change: CoverSpec = None,
-    *,
-    cover_optional: bool = False,
 ) -> str:
     """Save the Edit form; returns the new ``updated_at``.
 
@@ -392,14 +368,13 @@ def update(
         raise NotFound(pattern_id)
     _check_version(current, expected_updated_at)
     changes: Mapping = file_changes or {}
-    staged = staging.require_staged(config, _staged_ids(changes.get("add", []), changes,
-                                                        cover_change))
+    staged = staging.require_staged(config, _staged_ids(changes.get("add", []), changes))
     data = data.cleaned()
     plan = _Plan(errors=data.validate())
     existing = {f["id"]: f for f in files_model.list_files(conn, pattern_id)}
     _plan_existing(plan, changes, existing, staged)
     _plan_new(plan, changes.get("add", []), staged)
-    _plan_cover(plan, cover_change, staged, existing, config, cover_optional)
+    _plan_cover(plan, cover_change, existing)
     if plan.errors:
         raise ValidationError(plan.errors)
     with files_model.file_transaction(conn) as journal:

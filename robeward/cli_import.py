@@ -54,7 +54,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
                              "relativní ke kořeni importu, „.“ = celý kořen (opakovatelné)")
     parser.add_argument("--split", action="append", default=[], metavar="cesta",
                         help="složku (nebo archiv) rozdělit podle složek (opakovatelné)")
-    parser.add_argument("--no-cover", action="store_true", help="nevytvářet náhledy")
+    parser.add_argument("--no-cover", action="store_true", help="nenastavovat náhledy")
     parser.add_argument("--allow-duplicates", action="store_true",
                         help="importovat i soubory, které už v knihovně jsou")
     for kind, option in TAG_OPTIONS:
@@ -189,7 +189,7 @@ def _file_line(rf: importer.RowFile, row: importer.Row, indent: str) -> str:
     if f.paper_size:
         notes.append(f.paper_size)
     if rf.is_cover:
-        notes.append("náhled" if rf.included else "jen náhled")
+        notes.append("náhled")
     if f.error:
         notes.append(f"odmítnuto: {f.error}")
     elif f.duplicates:
@@ -308,8 +308,7 @@ def _import(conn: sqlite3.Connection, config: Config, proposal: importer.Proposa
         result = bulk_import.commit_row(conn, config, spec)
         if result.ok:
             imported += 1
-            warning = f" ({result.warning})" if result.warning else ""
-            print(f"✓ {row.name} → střih č. {result.pattern_id}{warning}")
+            print(f"✓ {row.name} → střih č. {result.pattern_id}")
         else:
             failed += 1
             print(f"✗ {row.name}: {result.error_text()}")

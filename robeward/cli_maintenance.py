@@ -28,9 +28,10 @@ def _cli_module():
 
 command = _cli_module().command
 
-#: Widths rendered by ``thumbs --rebuild``: the preview strip (1x and 2x) and library cards.
+#: Widths rendered by ``thumbs --rebuild``: the preview strip (1x and 2x), and the cover on
+#: library cards and the detail page.
 STRIP_WIDTHS = (160, 320)
-COVER_WIDTH = 640
+COVER_WIDTHS = (320, 640)
 
 
 def arguments(add: Callable[[argparse.ArgumentParser], None]):
@@ -122,19 +123,20 @@ def rebuild_thumbnails(conn: sqlite3.Connection, config: Config,
     rendered = failed = 0
     for row in rows:
         file_type = filetypes.type_for_path(row["stored_path"])
-        if row["kind"] == "cover":
-            jobs = [(1, COVER_WIDTH)]
-        elif filetypes.is_pdf(file_type):
+        jobs = []
+        if filetypes.is_pdf(file_type):
             jobs = [(page, width) for page in range(1, (row["page_count"] or 1) + 1)
                     for width in STRIP_WIDTHS]
-        else:
+        if row["is_cover"]:
+            jobs += [(1, width) for width in COVER_WIDTHS if (1, width) not in jobs]
+        if not jobs:
             continue
         done = sum(thumbs.thumbnail_path(config, row, page, width) is not None
                    for page, width in jobs)
         rendered += done
         failed += len(jobs) - done
-        name = "náhled" if row["kind"] == "cover" else row["original_filename"]
-        line = f"{row['pattern_name']} – {name}: {plural(done, 'náhled', 'náhledy', 'náhledů')}"
+        count = plural(done, "náhled", "náhledy", "náhledů")
+        line = f"{row['pattern_name']} – {row['original_filename']}: {count}"
         if done < len(jobs):
             line += f" (chyba u {len(jobs) - done})"
         echo(line)

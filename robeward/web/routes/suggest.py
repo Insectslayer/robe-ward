@@ -3,7 +3,7 @@
 - ``GET /suggest/{vocab}?q=``: tags of a kind (``garment_type``, ``audience``, ``fabric``,
   ``general``) or size systems (``size_system``) matching ``q``;
 - ``POST /suggest/cover``: the suggested cover among uploaded files (``importer.suggest_cover``),
-  so the Add form can preselect it while files are still being uploaded;
+  so the Add form can put it into the cover slot;
 - ``POST /sizes``: create a custom size system inline from the size picker.
 """
 

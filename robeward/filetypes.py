@@ -40,22 +40,20 @@ class FileType(StrEnum):
 IMAGE_TYPES = frozenset({FileType.JPEG, FileType.PNG, FileType.WEBP})
 TEXT_TYPES = frozenset({FileType.TXT, FileType.MD})
 ARCHIVE_TYPES = frozenset({FileType.ZIP, FileType.TAR})
-#: Types a cover can be generated from (§5.6).
+#: Types that can be the cover (§5.6).
 COVER_SOURCE_TYPES = frozenset({FileType.PDF, *IMAGE_TYPES})
 _DOCUMENT_TYPES = frozenset({FileType.PDF, *IMAGE_TYPES, *TEXT_TYPES})
 
-#: File kinds (§5.4) and the uploaded types they accept. The cover is always generated (WebP).
+#: File kinds (§5.4) and the uploaded types they accept.
 ACCEPTED_TYPES_BY_KIND: dict[str, frozenset[FileType]] = {
-    "cover": frozenset(),
     "instructions": _DOCUMENT_TYPES,
     "pattern": frozenset({FileType.PDF}),
     "other": _DOCUMENT_TYPES,
 }
-#: File kinds the user can pick for a file (the cover has its own field).
+#: File kinds in display order.
 FILE_KINDS = ("instructions", "pattern", "other")
 #: Czech names of the file kinds.
 KIND_LABELS = {
-    "cover": "Náhled",
     "instructions": "Návod",
     "pattern": "Střih",
     "other": "Ostatní",

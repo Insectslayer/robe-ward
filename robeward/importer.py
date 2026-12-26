@@ -1,7 +1,7 @@
 """Import helpers shared by Add, bulk import and the CLI.
 
 - ``suggest_kind``: the suggested file kind from the filename and type (SPEC §6.4.1);
-- ``suggest_cover``: the file to generate the cover from (SPEC §6.4.2);
+- ``suggest_cover``: the file to use as the cover (SPEC §6.4.2);
 - ``group_files`` and ``propose``: the bulk-import tree, guessed modes and rows (SPEC §6.5).
 """
 
@@ -40,7 +40,7 @@ def suggest_kind(
     page_width_mm: float | None = None,
     page_height_mm: float | None = None,
 ) -> str:
-    """Suggest ``instructions``, ``pattern`` or ``other`` for a file (§6.4.1; never ``cover``).
+    """Suggest ``instructions``, ``pattern`` or ``other`` for a file (§6.4.1).
 
     1. an instructions keyword in the filename → ``instructions``;
     2. image or text → ``other``;
@@ -85,7 +85,7 @@ def suggest_cover[T](
     type_of: Callable[[T], str | None] = _default_type,
     kind_of: Callable[[T], str | None] = _default_kind,
 ) -> T | None:
-    """Pick the file to generate the cover from (§6.4.2), or ``None`` for no cover.
+    """Pick the file to use as the cover (§6.4.2), or ``None`` for no cover.
 
     The first image; else the first ``instructions`` PDF or image; else the first ``pattern``
     PDF. "First" is by name in Czech alphabetical order. Items may be ``StagedFile`` objects or
@@ -123,7 +123,7 @@ MODES = (SINGLE, SPLIT)
 TAG_KINDS = ("garment_type", "audience", "fabric", "general")
 
 #: Row statuses.
-PENDING = "pending"  # some ticked file (or the cover source) isn't uploaded yet
+PENDING = "pending"  # some ticked file isn't uploaded yet
 READY = "ready"  # can be committed
 EXCLUDED = "excluded"  # excluded by the user, or no file is ticked
 DONE = "done"  # already imported (an import marker exists)
@@ -584,7 +584,6 @@ class RowFile:
             "paper_size": f.paper_size,
             "can_be_cover": f.can_be_cover,
             "is_cover": self.is_cover,
-            "cover_only": self.is_cover and not self.included,
             "imported_pattern": f.imported_pattern,
         }
 
@@ -601,7 +600,7 @@ class Row:
     default_name: str
     files: list[RowFile]
     tags: dict[str, list[str]]
-    cover: str | None  # path of the cover source
+    cover: str | None  # path of the cover, one of the imported files
     cover_default: str | None
     status: str
     excluded: bool  # excluded by the user
@@ -631,7 +630,6 @@ class Row:
         }
 
     def as_dict(self) -> dict[str, Any]:
-        cover = self.cover_file
         return {
             "type": "row",
             "key": self.key,
@@ -646,10 +644,8 @@ class Row:
             "tags": self.tags,
             "cover": self.cover,
             "cover_default": self.cover_default,
-            "cover_only": bool(cover and not cover.included),
-            "cover_options": [{"path": rf.file.path, "name": rf.file.name,
-                               "imported": rf.included}
-                              for rf in self.files if rf.file.can_be_cover],
+            "cover_options": [{"path": rf.file.path, "name": rf.file.name}
+                              for rf in self.files if rf.included and rf.file.can_be_cover],
             "status": self.status,
             "excluded": self.excluded,
             "pattern_id": self.pattern_id,
@@ -774,7 +770,7 @@ def _finish_row(base: _BaseRow, state: ImportState) -> Row:
         else:
             included = change.get("import", not f.duplicates or state.allow_duplicates)
         files.append(RowFile(f, kind, bool(included)))
-    options = [rf for rf in files if rf.file.can_be_cover]
+    options = [rf for rf in files if rf.included and rf.file.can_be_cover]
     suggested = suggest_cover(options, name_of=lambda rf: rf.file.name,
                               type_of=lambda rf: rf.file.type, kind_of=lambda rf: rf.kind)
     cover_default = suggested.file.path if suggested else None
@@ -792,13 +788,11 @@ def _finish_row(base: _BaseRow, state: ImportState) -> Row:
               bool(edit.get("excluded")), merged=base.merged)
     imported = [rf.file.imported_pattern for rf in files if rf.file.imported_pattern]
     included = [rf for rf in files if rf.included]
-    cover_file = row.cover_file
     if imported:
         row.status, row.pattern_id = DONE, imported[0]
     elif row.excluded or not included:
         row.status = EXCLUDED
-    elif (any(not rf.file.uploaded for rf in included)
-          or (cover_file is not None and not cover_file.file.uploaded)):
+    elif any(not rf.file.uploaded for rf in included):
         row.status = PENDING
     if base.switch_node is not None:
         row.switch = _switch_info(base.switch_node, state)

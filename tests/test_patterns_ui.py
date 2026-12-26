@@ -4,6 +4,7 @@ import json
 import re
 import zipfile
 
+from robeward.models import files as files_model
 from robeward.models import patterns
 from robeward.models import tags as tags_model
 from tests import pdfs
@@ -32,7 +33,7 @@ def tag_id(conn, kind, name):
 
 
 def new_form_fields(conn, config, **extra):
-    """A typical Add form: two PDFs, a cover-only JPEG, tags and sizes."""
+    """A typical Add form: two PDFs, a JPEG in the cover slot, tags and sizes."""
     guide = stage(config, conn, pdfs.a4_pdf(pages=2), "Ella návod.pdf", "Ella/Ella návod.pdf")
     sheet = stage(config, conn, pdfs.a0_pdf(), "Ella A0.pdf", "Ella/Ella A0.pdf")
     photo = stage(config, conn, pdfs.jpeg_bytes((300, 400)), "cover.jpg", "Ella/cover.jpg")
@@ -41,12 +42,11 @@ def new_form_fields(conn, config, **extra):
         "tag": [str(tag_id(conn, "garment_type", "Šaty")), str(tag_id(conn, "fabric", "Úplet"))],
         "new_tag": ["general:léto", "audience:Babičky"],
         "size": [str(i) for i in size_ids(conn, {"EU": ["36", "38"], "Mezinárodní": ["S"]})],
-        "new_file": [guide.id, sheet.id],
+        "new_file": [guide.id, sheet.id, photo.id],
         f"new_kind_{guide.id}": "instructions",
         f"new_label_{guide.id}": "Návod A4",
         f"new_kind_{sheet.id}": "pattern",
         f"new_label_{sheet.id}": "",
-        "cover_only": [photo.id],
         "cover": f"staged:{photo.id}",
         "cover_touched": "1",
         "fabric_notes": "2,4 m při šířce 140 cm",
@@ -66,12 +66,12 @@ def test_add_form_renders(client):
     assert page.status_code == 200
     assert 'x-data="patternForm"' in page.text and 'action="/patterns"' in page.text
     for legend in ("Základní údaje", "Typ oděvu a pro koho", "Velikosti", "Materiály", "Stav",
-                   "Poznámky", "Soubory", "Náhled"):
+                   "Poznámky", "Soubory", "Bez náhledu"):
         assert legend in page.text
     assert "/static/js/pattern_form.js" in page.text
     assert 'name="updated_at"' not in page.text
     state = form_state(page)
-    assert state["mode"] == "new" and state["cover"] == "none" and state["newFiles"] == []
+    assert state["mode"] == "new" and state["cover"] == "none" and state["files"] == []
     systems = data_attr(page, "systems")
     assert "EU" in [s["kind"] for s in systems]
     assert " style=" not in page.text and "<script>" not in page.text
@@ -95,8 +95,8 @@ def test_create_with_files_tags_sizes_and_cover(client, conn, config):
     assert files["Ella návod.pdf"]["kind"] == "instructions"
     assert files["Ella návod.pdf"]["label"] == "Návod A4"
     assert files["Ella A0.pdf"]["kind"] == "pattern"
-    assert "cover.jpg" not in files or files["cover.jpg"]["kind"] == "cover"
-    assert info["cover"]["original_filename"] == "cover.jpg"  # "Jen jako náhled"
+    assert files["cover.jpg"]["kind"] == "other"  # the cover is a file like the others
+    assert info["cover"]["original_filename"] == "cover.jpg"
     assert len(info["files"]) == 3
 
     page = client.get(f"/patterns/{pid}", headers=HTML)
@@ -104,18 +104,18 @@ def test_create_with_files_tags_sizes_and_cover(client, conn, config):
 
 
 def test_create_cover_from_uploaded_file(client, conn, config):
-    fields, (guide, sheet, photo) = new_form_fields(conn, config, cover_only=[])
+    fields, (guide, sheet, photo) = new_form_fields(conn, config)
     fields["cover"] = f"staged:{guide.id}"
     resp = client.post("/patterns", data=fields, follow_redirects=False)
     assert resp.status_code == 303
     pid = int(resp.headers["location"].rsplit("/", 1)[1])
     info = patterns.detail(conn, pid)
     assert info["cover"]["original_filename"] == "Ella návod.pdf"
-    assert len(info["files"]) == 3  # guide, sheet, cover
+    assert len(info["files"]) == 3
 
 
 def test_create_without_cover(client, conn, config):
-    fields, _ = new_form_fields(conn, config, cover="none", cover_only=[])
+    fields, _ = new_form_fields(conn, config, cover="none")
     resp = client.post("/patterns", data=fields, follow_redirects=False)
     pid = int(resp.headers["location"].rsplit("/", 1)[1])
     assert patterns.detail(conn, pid)["cover"] is None
@@ -136,10 +136,9 @@ def test_validation_error_keeps_everything(client, conn, config):
     assert "Babičky" in resp.text and "Šaty" in resp.text
     assert set(data_attr(resp, "selected")) == {int(i) for i in fields["size"]}
     state = form_state(resp)
-    assert [f["id"] for f in state["newFiles"]] == [guide.id, sheet.id]
-    assert state["newFiles"][0]["label"] == "Návod A4"
-    assert state["newFiles"][0]["kind"] == "instructions"
-    assert [f["id"] for f in state["coverOnly"]] == [photo.id]
+    assert [f["id"] for f in state["files"]] == [guide.id, sheet.id, photo.id]
+    assert state["files"][0]["label"] == "Návod A4"
+    assert state["files"][0]["kind"] == "instructions"
     assert state["cover"] == f"staged:{photo.id}" and state["coverTouched"] is True
     assert "2,4 m při šířce 140 cm" in resp.text and "Pozor na **délku**" in resp.text
     assert "skrytý zip" in resp.text
@@ -152,7 +151,7 @@ def test_file_kind_error_is_shown_on_the_row(client, conn, config):
     fields[f"new_kind_{png.id}"] = "pattern"  # patterns must be PDFs
     resp = client.post("/patterns", data=fields)
     assert resp.status_code == 422
-    row = next(f for f in form_state(resp)["newFiles"] if f["id"] == png.id)
+    row = next(f for f in form_state(resp)["files"] if f["id"] == png.id)
     assert "nelze uložit jako" in row["error"]
     assert "nelze uložit jako" in resp.text  # also in the summary at the top
 
@@ -163,7 +162,34 @@ def test_expired_uploads(client, conn, config):
     resp = client.post("/patterns", data=fields)
     assert resp.status_code == 422
     assert "Nahrajte je prosím znovu" in resp.text
-    assert [f["id"] for f in form_state(resp)["newFiles"]] == [guide.id]
+    state = form_state(resp)
+    assert [f["id"] for f in state["files"]] == [guide.id]
+
+
+def test_expired_cover_empties_the_slot(client, conn, config):
+    fields, (guide, _, _) = new_form_fields(conn, config)
+    fields.update({"new_file": [guide.id, "0" * 32], "cover": "staged:" + "0" * 32})
+    resp = client.post("/patterns", data=fields)
+    assert resp.status_code == 422 and form_state(resp)["cover"] == "none"
+
+
+def test_cover_outside_the_files_is_refused(client, conn, config):
+    fields, (guide, _, photo) = new_form_fields(conn, config)
+    fields["new_file"] = [guide.id]
+    resp = client.post("/patterns", data=fields)
+    assert resp.status_code == 422
+    assert "Náhledem může být jen některý ze souborů střihu." in resp.text
+
+
+def test_staged_thumbnail(client, conn, config):
+    _, (guide, _, photo) = new_form_fields(conn, config)
+    text = stage(config, conn, pdfs.utf8_text(), "poznámky.txt")
+    for item in (guide, photo):
+        res = client.get(f"/uploads/{item.id}/thumb.webp?w=160")
+        assert res.status_code == 200 and res.headers["content-type"] == "image/webp"
+        assert res.content[8:12] == b"WEBP"
+    for staged_id in (text.id, "0" * 32, "..%2F..%2Fx"):
+        assert client.get(f"/uploads/{staged_id}/thumb.webp").status_code == 404
 
 
 def test_invalid_new_tag_name(client, conn, config):
@@ -184,14 +210,14 @@ def test_edit_form_prefilled(client, conn, config):
     assert f'value="{row["updated_at"]}"' in page.text
     assert 'value="Ella"' in page.text
     state = form_state(page)
-    assert state["mode"] == "edit" and state["cover"] == "keep" and state["hasCover"]
-    names = sorted(f["name"] for f in state["existingFiles"])
-    assert names == ["Ella A0.pdf", "Ella návod.pdf", "hotovo.png"]  # no cover row
-    png = next(f for f in state["existingFiles"] if f["name"] == "hotovo.png")
+    assert state["mode"] == "edit" and not any(f["is_new"] for f in state["files"])
+    names = sorted(f["name"] for f in state["files"])
+    assert names == ["Ella A0.pdf", "Ella návod.pdf", "cover.jpg", "hotovo.png"]
+    assert state["cover"] == f"file:{files_model.get_cover(conn, pid)['id']}"
+    png = next(f for f in state["files"] if f["name"] == "hotovo.png")
     assert png["accepted_kinds"] == ["instructions", "other"] and png["can_be_cover"]
     assert [t["name"] for t in data_attr(page, "tags")] == []  # general tags
     assert "Šaty" in page.text and "skrytý zip 40 cm" in page.text
-    assert f"/patterns/{pid}/cover.webp?w=320" in page.text
     assert client.get("/patterns/999/edit", headers=HTML).status_code == 404
 
 
@@ -207,13 +233,12 @@ def _edit_fields(conn, pid, **extra):
         "fabric_notes": data.fabric_notes or "",
         "hardware": data.hardware or "",
         "notes": data.notes or "",
-        "file_id": [str(f["id"]) for f in files if f["kind"] != "cover"],
+        "file_id": [str(f["id"]) for f in files],
         "cover": "keep",
     }
     for f in files:
-        if f["kind"] != "cover":
-            fields[f"file_kind_{f['id']}"] = f["kind"]
-            fields[f"file_label_{f['id']}"] = f["label"] or ""
+        fields[f"file_kind_{f['id']}"] = f["kind"]
+        fields[f"file_label_{f['id']}"] = f["label"] or ""
     fields.update(extra)
     return fields
 
@@ -282,7 +307,7 @@ def test_edit_validation_error_keeps_file_changes(client, conn, config):
     })
     resp = client.post(f"/patterns/{pid}", data=fields)
     assert resp.status_code == 422 and "Vyplňte název." in resp.text
-    rows = {f["id"]: f for f in form_state(resp)["existingFiles"]}
+    rows = {f["id"]: f for f in form_state(resp)["files"]}
     assert rows[png["id"]]["remove"] is True
     assert rows[sheet["id"]]["replace"]["id"] == replacement.id
     assert rows[sheet["id"]]["label"] == "nový popisek"
@@ -337,9 +362,10 @@ def test_detail_page(client, conn, config):
             in text)
     assert f'class="button small" href="/projector/cs/calibrate?file={guide["id"]}"' in text
     assert f'calibrate?file={files["hotovo.png"]["id"]}' not in text
-    cover = patterns.detail(conn, pid)["cover"]
-    assert f'/files/{cover["id"]}/raw' not in text  # the cover isn't in the files list
-    assert "3\xa0soubory" in text
+    # The cover is in the list like any other file, with a badge.
+    assert text.count('<span class="badge">náhled</span>') == 1
+    assert f'/files/{files["cover.jpg"]["id"]}/raw' in text
+    assert "4\xa0soubory" in text
     assert client.get("/patterns/999", headers=HTML).status_code == 404
 
 
@@ -359,8 +385,8 @@ def test_detail_files_sort(client, conn, config):
         text = client.get(f"/patterns/{pid}?sort={sort}", headers=HTML).text
         return re.findall(r'<a class="file-name" href="/files/\d+/preview">([^<]+)</a>', text)
 
-    assert order("kind") == ["Ella návod.pdf", "Ella A0.pdf", "hotovo.png"]
-    assert order("name") == ["Ella A0.pdf", "Ella návod.pdf", "hotovo.png"]
+    assert order("kind") == ["Ella návod.pdf", "Ella A0.pdf", "cover.jpg", "hotovo.png"]
+    assert order("name") == ["cover.jpg", "Ella A0.pdf", "Ella návod.pdf", "hotovo.png"]
     assert order("bogus") == order("kind")
     by_kind = client.get(f"/patterns/{pid}", headers=HTML).text
     assert re.findall(r'<li class="file-group"><h3>([^<]+)</h3>', by_kind) == [
@@ -417,7 +443,7 @@ def test_zip_download(client, conn, config):
     assert "filename*=UTF-8''%C5%A0aty%20Ella.zip" in disposition
     with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
         assert sorted(zf.namelist()) == sorted(
-            ["Šaty Ella návod.pdf", "Šaty Ella A0.pdf", "hotovo.png", "náhled.webp"])
+            ["Šaty Ella návod.pdf", "Šaty Ella A0.pdf", "hotovo.png", "cover.jpg"])
     assert client.get("/patterns/999/files.zip").status_code == 404
 
 

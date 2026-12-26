@@ -2,7 +2,7 @@
 
 import shutil
 
-from robeward import bulk_import, covers, importer, staging
+from robeward import bulk_import, importer, staging
 from robeward.models import patterns
 from tests import pdfs
 from tests.helpers import create_pattern, stage
@@ -18,16 +18,17 @@ def test_commit_creates_the_pattern_and_is_idempotent(config, conn):
     navod = stage(config, conn, pdfs.a4_pdf(), "navod.pdf")
     strih = stage(config, conn, pdfs.a0_pdf(), "A0.pdf")
     cover = stage(config, conn, pdfs.jpeg_bytes(), "cover.jpg")
-    row = spec("Ella", [(navod, "instructions"), (strih, "pattern")], cover,
+    row = spec("Ella", [(navod, "instructions"), (strih, "pattern"), (cover, "other")], cover,
                tags={"garment_type": ["dress", "Top"], "audience": ["ženy"],
                      "general": ["nový štítek", "Nový štítek"]})
     result = bulk_import.commit_row(conn, config, row)
-    assert result.status == bulk_import.IMPORTED and result.warning is None
+    assert result.status == bulk_import.IMPORTED
     detail = patterns.detail(conn, result.pattern_id)
     assert detail["pattern"]["name"] == "Ella"
     kinds = sorted((f["kind"], f["original_filename"]) for f in detail["files"])
-    assert kinds == [("cover", "cover.jpg"), ("instructions", "navod.pdf"),
-                     ("pattern", "A0.pdf")]  # cover.jpg itself isn't stored ("jen náhled")
+    assert kinds == [("instructions", "navod.pdf"), ("other", "cover.jpg"),
+                     ("pattern", "A0.pdf")]
+    assert detail["cover"]["original_filename"] == "cover.jpg"
     tags = {k: [t["name"] for t in v] for k, v in detail["tags"].items() if v}
     assert tags == {"garment_type": ["Šaty", "Top"], "audience": ["Ženy"],
                     "general": ["nový štítek"]}
@@ -64,17 +65,13 @@ def test_commit_with_missing_uploads(config, conn):
     assert conn.execute("SELECT count(*) FROM tags WHERE slug IS NULL").fetchone()[0] == 0
 
 
-def test_cover_failure_is_a_warning(config, conn, monkeypatch):
+def test_cover_must_be_an_imported_file(config, conn):
     staged = stage(config, conn, pdfs.a4_pdf(), "a.pdf")
-
-    def broken(path, file_type, name=None):
-        raise covers.CoverError(name or "x")
-
-    monkeypatch.setattr(covers, "make_cover", broken)
+    photo = stage(config, conn, pdfs.jpeg_bytes(), "foto.jpg")
+    result = bulk_import.commit_row(conn, config, spec("Ella", [(staged, "pattern")], photo))
+    assert result.status == bulk_import.INVALID and "cover" in result.errors
     result = bulk_import.commit_row(conn, config, spec("Ella", [(staged, "pattern")], staged))
-    assert result.status == bulk_import.IMPORTED
-    assert result.warning == bulk_import.MSG_COVER_FAILED
-    assert patterns.detail(conn, result.pattern_id)["cover"] is None
+    assert patterns.detail(conn, result.pattern_id)["cover"]["original_filename"] == "a.pdf"
 
 
 def test_load_sources(config, conn):

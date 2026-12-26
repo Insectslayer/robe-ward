@@ -34,14 +34,13 @@ def test_create_and_detail(conn, config):
     assert [t["name"] for t in d["tags"]["garment_type"]] == ["Šaty"]
     assert d["size_summary"] == "EU 36–40, S–M"
     kinds = [(f["kind"], f["display_name"]) for f in d["files"]]
-    assert kinds == [("cover", "cover.jpg"), ("instructions", "Ella návod.pdf"),
-                     ("pattern", "Ella A0.pdf"), ("other", "hotovo.png")]
-    assert d["cover"]["kind"] == "cover"
-    a0 = d["files"][2]
+    assert kinds == [("instructions", "Ella návod.pdf"), ("pattern", "Ella A0.pdf"),
+                     ("other", "cover.jpg"), ("other", "hotovo.png")]
+    assert d["cover"]["display_name"] == "cover.jpg"
+    a0 = d["files"][1]
     assert a0["paper_size"] == "A0" and a0["is_pdf"] and a0["page_count"] == 1
     assert a0["stored_path"] == f"{pid}/files/{a0['id']}-Ella A0.pdf"
     assert files_model.file_abspath(config, a0).read_bytes()[:5] == b"%PDF-"
-    # "Jen jako náhled": cover.jpg made the cover but isn't stored as a file.
     assert len(library_files(config, pid)) == 4
     by_name = patterns.detail(conn, pid, sort="name")["files"]
     assert [f["display_name"] for f in by_name] == ["cover.jpg", "Ella A0.pdf",
@@ -90,16 +89,11 @@ def test_create_rolls_back_files_on_failure(conn, config, monkeypatch):
     assert [p for p in config.library_dir.rglob("*") if p.is_file()] == []
 
 
-def test_cover_optional(conn, config):
-    broken = stage(config, conn, pdfs.png_bytes(), "a.png")
-    broken.path.write_bytes(pdfs.truncated_png())  # breaks after the upload was inspected
+def test_create_cover_must_be_among_the_files(conn, config):
+    png = stage(config, conn, pdfs.png_bytes(), "a.png")
     with pytest.raises(ValidationError) as info:
-        patterns.create(conn, config, patterns.PatternInput(name="x"), [],
-                        {"staged_id": broken.id})
-    assert "Náhled se nepodařilo" in info.value.errors["cover"]
-    pid = patterns.create(conn, config, patterns.PatternInput(name="x"), [],
-                          {"staged_id": broken.id}, cover_optional=True)
-    assert patterns.detail(conn, pid)["cover"] is None
+        patterns.create(conn, config, patterns.PatternInput(name="x"), [], {"staged_id": png.id})
+    assert "některý ze souborů" in info.value.errors["cover"]
 
 
 def test_update_fields_tags_sizes(conn, config):
@@ -171,11 +165,11 @@ def test_update_file_change_errors(conn, config):
     with pytest.raises(ValidationError) as info:
         patterns.update(conn, config, pid, patterns.input_for(conn, pid), stamp, {
             "edit": [{"file_id": files["hotovo.png"]["id"], "kind": "pattern"}],
-            "remove": [foreign["id"], files["cover.jpg"]["id"]],
+            "remove": [foreign["id"]],
         })
     errors = info.value.errors
     assert "Střih" in errors[f"file:{files['hotovo.png']['id']}"]
-    assert f"file:{foreign['id']}" in errors and f"file:{files['cover.jpg']['id']}" in errors
+    assert f"file:{foreign['id']}" in errors
     assert patterns.get(conn, pid)["updated_at"] == stamp
 
 
@@ -322,10 +316,8 @@ def test_zip_download(conn, config):
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
         assert zf.testzip() is None
         names = zf.namelist()
-        assert sorted(names) == ["NÁVOD (2).pdf", "foto.png", "náhled.webp", "návod.pdf",
-                                 "x.txt"]
+        assert sorted(names) == ["NÁVOD (2).pdf", "foto.png", "návod.pdf", "x.txt"]
         assert all(i.compress_type == zipfile.ZIP_STORED for i in zf.infolist())
         assert all(i.flag_bits & 0x800 for i in zf.infolist() if not i.filename.isascii())
         assert zf.read("x.txt") == pdfs.utf8_text()
-        assert zf.read("náhled.webp")[8:12] == b"WEBP"
     assert files_model.zip_filename("Ella: šaty") == "Ella_ šaty.zip"

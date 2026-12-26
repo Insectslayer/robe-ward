@@ -147,6 +147,7 @@ def create_demo(config, conn) -> None:
             staged = stage(config, conn, data, filename)
             files.append({"staged_id": staged.id, "kind": staged.suggested_kind})
         cover = stage(config, conn, cover_bytes(name, color), "cover.jpg")
+        files.append({"staged_id": cover.id, "kind": cover.suggested_kind})
         tag_ids = [tags_model.find_or_create(conn, kind, tag)
                    for kind, names in (("garment_type", gts), ("audience", auds),
                                        ("fabric", fabs), ("general", general))

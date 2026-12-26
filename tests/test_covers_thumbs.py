@@ -1,78 +1,83 @@
-import io
-import sqlite3
-
 import pytest
 from PIL import Image
 
-from robeward import covers, thumbs
+from robeward import thumbs
+from robeward.models import ValidationError, patterns
 from robeward.models import files as files_model
-from robeward.models import patterns
 from tests import pdfs
 from tests.helpers import create_pattern, stage
 
 
-def webp_size(data: bytes) -> tuple[int, int]:
-    with Image.open(io.BytesIO(data)) as im:
-        assert im.format == "WEBP"
-        return im.size
+def cover_name(conn, pid):
+    cover = files_model.get_cover(conn, pid)
+    return cover["original_filename"] if cover else None
 
 
-def test_make_cover_from_image(tmp_path):
-    path = pdfs.write(tmp_path / "big.jpg", pdfs.jpeg_bytes((2400, 1800)))
-    assert webp_size(covers.make_cover(path, "jpeg")) == (1200, 900)
-    small = pdfs.write(tmp_path / "small.png", pdfs.png_bytes((300, 200)))
-    assert webp_size(covers.make_cover(small, "png")) == (300, 200)
+def save(conn, config, pid, **kwargs):
+    stamp = patterns.get(conn, pid)["updated_at"]
+    return patterns.update(conn, config, pid, patterns.input_for(conn, pid), stamp, **kwargs)
 
 
-def test_make_cover_from_pdf(tmp_path):
-    path = pdfs.write(tmp_path / "a0.pdf", pdfs.a0_pdf(pages=2))
-    width, height = webp_size(covers.make_cover(path, "pdf"))
-    assert max(width, height) <= 1200 and height > width
+def files_of(conn, pid):
+    return {f["original_filename"]: f for f in files_model.list_files(conn, pid)}
 
 
-def test_make_cover_errors(tmp_path):
-    with pytest.raises(covers.CoverError) as info:
-        covers.make_cover(pdfs.write(tmp_path / "x.txt", b"text"), "txt", "x.txt")
-    assert info.value.message == "Náhled se nepodařilo vytvořit ze souboru „x.txt“."
-    with pytest.raises(covers.CoverError):
-        covers.make_cover(pdfs.write(tmp_path / "x.png", pdfs.truncated_png()), "png")
+def test_cover_is_one_of_the_files(conn, config):
+    pid = create_pattern(conn, config, files={"navod.pdf": pdfs.a4_pdf(),
+                                              "foto.png": pdfs.png_bytes()}, cover="foto.png")
+    files = files_of(conn, pid)
+    assert set(files) == {"navod.pdf", "foto.png"}
+    assert files["foto.png"]["is_cover"] == 1 and files["foto.png"]["kind"] == "other"
+    assert patterns.detail(conn, pid)["cover"]["id"] == files["foto.png"]["id"]
+    # Another file, a new one, and none.
+    save(conn, config, pid, cover_change={"file_id": files["navod.pdf"]["id"]})
+    assert cover_name(conn, pid) == "navod.pdf"
+    new = stage(config, conn, pdfs.webp_bytes((500, 500)), "nový.webp")
+    save(conn, config, pid, file_changes={"add": [{"staged_id": new.id}]},
+         cover_change={"staged_id": new.id})
+    assert cover_name(conn, pid) == "nový.webp"
+    save(conn, config, pid, cover_change="keep")
+    assert cover_name(conn, pid) == "nový.webp"
+    save(conn, config, pid, cover_change="remove")
+    assert cover_name(conn, pid) is None and len(files_of(conn, pid)) == 3
 
 
-def test_set_cover_replaces_old_one(conn, config, tmp_path):
-    pid = create_pattern(conn, config)
-    src = pdfs.write(tmp_path / "foto.png", pdfs.png_bytes((100, 80)))
-    first = covers.set_cover(conn, config, pid, src, "png", "foto.png")
-    row = files_model.get_file(conn, first)
-    assert row["kind"] == "cover" and row["original_filename"] == "foto.png"
-    assert row["stored_path"] == f"{pid}/files/{first}-cover.webp"
-    first_path = files_model.file_abspath(config, row)
-    assert first_path.is_file() and len(row["sha256"]) == 64
-    assert thumbs.thumbnail_path(config, row, 1, 160).is_file()
-    pdf_src = pdfs.write(tmp_path / "n.pdf", pdfs.a4_pdf())
-    second = covers.set_cover(conn, config, pid, pdf_src, "pdf", "n.pdf")
-    assert not first_path.exists()
-    assert not thumbs.thumbs_dir(config, first).exists()
-    assert covers.get_cover(conn, pid)["id"] == second
-    assert conn.execute("SELECT count(*) FROM pattern_files WHERE pattern_id = ? AND "
-                        "kind = 'cover'", (pid,)).fetchone()[0] == 1
-    assert covers.remove_cover(conn, config, pid)
-    assert covers.get_cover(conn, pid) is None
-    assert not covers.remove_cover(conn, config, pid)
+def test_cover_must_be_a_pdf_or_image_of_the_pattern(conn, config):
+    pid = create_pattern(conn, config, files={"t.txt": pdfs.utf8_text(), "a.pdf": pdfs.a4_pdf()})
+    other = create_pattern(conn, config, "Jiný", files={"b.pdf": pdfs.a4_pdf(pages=2)})
+    files = files_of(conn, pid)
+    loose = stage(config, conn, pdfs.png_bytes(), "jen nahraný.png")
+    for change, kwargs in [
+        ({"file_id": files["t.txt"]["id"]}, {}),
+        ({"file_id": files_of(conn, other)["b.pdf"]["id"]}, {}),
+        ({"staged_id": loose.id}, {}),  # uploaded, but not among the files
+        ({"file_id": files["a.pdf"]["id"]},
+         {"file_changes": {"remove": [files["a.pdf"]["id"]]}}),
+    ]:
+        with pytest.raises(ValidationError) as info:
+            save(conn, config, pid, cover_change=change, **kwargs)
+        assert "Náhledem může být jen" in info.value.errors["cover"]
+    assert cover_name(conn, pid) is None
 
 
-def test_one_cover_rule_rolls_back_files(conn, config, tmp_path):
-    pid = create_pattern(conn, config)
-    src = pdfs.write(tmp_path / "a.png", pdfs.png_bytes())
-    covers.set_cover(conn, config, pid, src, "png", "a.png")
-    before = sorted(p.name for p in (config.library_dir / str(pid) / "files").iterdir())
-    data = covers.make_cover(src, "png")
-    # A raw second cover row breaks the unique index; the journal removes the written file.
-    with pytest.raises(sqlite3.IntegrityError), files_model.file_transaction(conn) as journal:
-        journal.put_bytes(data, config.library_dir / str(pid) / "files" / "999-cover.webp")
-        conn.execute("INSERT INTO pattern_files (pattern_id, kind, stored_path, added_at) "
-                     "VALUES (?, 'cover', 'x', 'now')", (pid,))
-    after = sorted(p.name for p in (config.library_dir / str(pid) / "files").iterdir())
-    assert after == before
+def test_cover_follows_its_file(conn, config):
+    pid = create_pattern(conn, config, files={"a.pdf": pdfs.a4_pdf()}, cover="a.pdf")
+    row = files_model.get_cover(conn, pid)
+    save(conn, config, pid, file_changes={"edit": [{"file_id": row["id"],
+                                                    "kind": "instructions"}]})
+    image = stage(config, conn, pdfs.png_bytes(), "b.png")
+    save(conn, config, pid, file_changes={"replace": [{"file_id": row["id"],
+                                                       "staged_id": image.id}]})
+    assert cover_name(conn, pid) == "b.png"  # the new content is the cover
+    text = stage(config, conn, pdfs.utf8_text(), "c.txt")
+    save(conn, config, pid, file_changes={"replace": [{"file_id": row["id"],
+                                                       "staged_id": text.id}]})
+    assert cover_name(conn, pid) is None  # a text can't be
+    save(conn, config, pid, file_changes={"add": [{"staged_id": image.id}]},
+         cover_change={"staged_id": image.id})
+    save(conn, config, pid,
+         file_changes={"remove": [files_model.get_cover(conn, pid)["id"]]})
+    assert cover_name(conn, pid) is None
 
 
 def test_thumbnails(conn, config):
@@ -101,20 +106,3 @@ def test_thumbnails(conn, config):
                                               (640, 640), (9999, 1200), (-5, 320)])
 def test_clamp_width(asked, width):
     assert thumbs.clamp_width(asked) == width
-
-
-def test_cover_from_staged_and_existing_file(conn, config):
-    staged = stage(config, conn, pdfs.webp_bytes((500, 500)), "cover.webp")
-    pid = create_pattern(conn, config, files={"navod.pdf": pdfs.a4_pdf()})
-    stamp = patterns.get(conn, pid)["updated_at"]
-    stamp = patterns.update(conn, config, pid, patterns.input_for(conn, pid), stamp,
-                            cover_change={"staged_id": staged.id})
-    cover = covers.get_cover(conn, pid)
-    assert cover["original_filename"] == "cover.webp"
-    navod = next(f for f in files_model.list_files(conn, pid) if f["kind"] != "cover")
-    patterns.update(conn, config, pid, patterns.input_for(conn, pid), stamp,
-                    cover_change={"file_id": navod["id"]})
-    cover = covers.get_cover(conn, pid)
-    assert cover["original_filename"] == "navod.pdf"
-    # The source file itself is untouched and still a normal file.
-    assert files_model.get_file(conn, navod["id"])["kind"] == "instructions"

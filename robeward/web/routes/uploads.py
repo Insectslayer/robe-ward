@@ -1,14 +1,14 @@
-"""Uploads to the staging area (SPEC §6.4, §6.5): ``POST /uploads``."""
+"""Uploads to the staging area (SPEC §6.4, §6.5): ``POST /uploads`` and their thumbnails."""
 
 import sqlite3
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse, Response
 
-from robeward import staging
+from robeward import filetypes, staging, thumbs
 from robeward.config import Config
-from robeward.web.deps import get_config, get_db
+from robeward.web.deps import AppConfig, get_config, get_db
 
 router = APIRouter()
 
@@ -27,3 +27,17 @@ def upload(
     """
     result = staging.save_upload(config, conn, file.file, file.filename or "soubor", rel_path)
     return JSONResponse(result.as_dict(), status_code=422 if result.error else 200)
+
+
+@router.get("/uploads/{staged_id}/thumb.webp")
+def staged_thumbnail(staged_id: str, config: AppConfig, w: int | None = None) -> Response:
+    """Page 1 of a staged PDF or image for the form's file list. Rendered on every request (the
+    browser caches it): a staged id never changes content and is gone after the save."""
+    item = staging.get_staged(config, staged_id)
+    if item is None or item.type not in filetypes.COVER_SOURCE_TYPES or not item.path.is_file():
+        raise HTTPException(404)
+    data = thumbs.render(item.path, item.type, 1, thumbs.clamp_width(w))
+    if data is None:
+        raise HTTPException(404)
+    return Response(data, media_type="image/webp",
+                    headers={"Cache-Control": "private, max-age=86400, immutable"})

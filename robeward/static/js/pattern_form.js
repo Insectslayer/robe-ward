@@ -5,8 +5,9 @@
 //                "tag" (id) and "new_tag" ("<kind>:<name>", created on save)
 //   sizePicker   size systems with a from–to range and per-size checkboxes; "Nová soustava"
 //                creates a system right away (POST /sizes)
-//   patternForm  name default, uploads (POST /uploads: files, folders, archives, progress),
-//                new and existing files (kind, label, remove, replace, duplicates) and the cover
+//   patternForm  name default, uploads (POST /uploads: files, folders, archives, progress), the
+//                file list (kind, label, remove, replace, duplicates) and its first place, the
+//                cover slot: a PDF or image dragged there is the cover (mouse, touch or button)
 (function () {
   "use strict";
 
@@ -373,31 +374,46 @@
     },
   }));
 
-  // --- the form: name, files, cover -----------------------------------------------------------
+  // --- the form: name, files and the cover slot -----------------------------------------------------------
 
   const MAX_PARALLEL_UPLOADS = 2;
+  const DRAG_THRESHOLD = 6; // px before a press becomes a drag
+  const SCROLL_EDGE = 70; // px from the window's edge where dragging scrolls the page
+  const PLACEHOLDER = "/static/img/cover-placeholder.svg";
+  const COVER_TYPES_MESSAGE = "Náhledem může být jen PDF nebo obrázek (JPEG, PNG, WebP).";
+
+  function inside(el, x, y) {
+    if (!el) return false;
+    const box = el.getBoundingClientRect();
+    return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  }
+
+  function hasFiles(event) {
+    return Array.from((event.dataTransfer && event.dataTransfer.types) || []).includes("Files");
+  }
 
   RW.component("patternForm", () => {
     const queue = []; // [{file, relPath, upload, target}] waiting to be sent
     let running = 0;
+    let press = null; // {file, x, y, pointerId}: a press on a row, a drag once it moves
+    let scrollStep = 0;
 
     return {
       mode: "new",
-      patternId: null,
       name: "",
       nameAuto: true,
-      newFiles: [],
-      coverOnly: [],
-      existingFiles: [],
-      cover: "none",
+      files: [], // existing files, then new ones; one item shape (routes/patterns.py)
+      cover: "none", // key of the file in the cover slot: "file:<id>", "staged:<id>" or "none"
       coverTouched: false,
-      hasCover: false,
+      coverMessage: "", // for screen readers
       kindLabels: {},
       typeLabels: {},
       uploads: [],
       rejected: [],
       coverError: "",
-      dragging: false,
+      dropTarget: "", // files from the computer are dragged over: "files" or "cover"
+      dragged: null, // the row being dragged
+      dragTarget: "", // where it would land: "cover", "list" or ""
 
       init() {
         Object.assign(this, readJson(this.$el, "state", {}));
@@ -429,29 +445,30 @@
 
       // --- uploading ------------------------------------------------------------------------
 
-      dropClass() {
-        return this.dragging ? "over" : "";
+      dropOver(event, target) {
+        if (hasFiles(event)) this.dropTarget = target;
       },
 
-      dragOver() {
-        this.dragging = true;
+      dropLeave(event) {
+        if (!event.currentTarget.contains(event.relatedTarget)) this.dropTarget = "";
       },
 
-      dragLeave() {
-        this.dragging = false;
-      },
-
-      drop(event) {
-        this.dragging = false;
+      // Files dropped on the cover slot are added like any others; the first PDF or image among
+      // them becomes the cover.
+      drop(event, target) {
+        this.dropTarget = "";
+        if (!hasFiles(event)) return;
+        const goal = target === "cover" ? { type: "cover", done: false } : null;
+        this.coverError = "";
         const dt = event.dataTransfer;
-        const items = Array.from(dt.items || []);
-        const entries = items
+        const entries = Array.from(dt.items || [])
           .map((item) => (item.webkitGetAsEntry ? item.webkitGetAsEntry() : null))
           .filter(Boolean);
         if (entries.length) {
-          collectEntries(entries).then((files) => this.enqueue(files));
+          collectEntries(entries).then((files) => this.enqueue(files, goal));
         } else {
-          this.enqueue(Array.from(dt.files || []).map((file) => ({ file, relPath: file.name })));
+          this.enqueue(Array.from(dt.files || []).map((file) => ({ file, relPath: file.name })),
+            goal);
         }
       },
 
@@ -522,7 +539,6 @@
       handleResult(item, result) {
         const target = item.target;
         if (target && target.type === "replace") return this.replacementResult(target.file, result);
-        if (target && target.type === "cover") return this.coverResult(result);
         if (result.error) {
           this.rejected.push({ key: nextKey(), name: item.relPath, reason: result.error });
         }
@@ -532,8 +548,17 @@
         const staged = result.files || [];
         if (staged.length) this.suggestName(staged[0].rel_path);
         for (const file of staged) {
-          this.newFiles.push({ ...file, kind: file.suggested_kind, label: "", dup_ok: false,
-            error: "" });
+          this.files.push({ ...file, is_new: true, name: file.original_name,
+            kind: file.suggested_kind, label: "", remove: false, replace: null, error: "" });
+        }
+        if (target && target.type === "cover" && staged.length && !target.done) {
+          const first = staged.find((file) => file.can_be_cover);
+          if (first) {
+            target.done = true;
+            this.setCover("staged:" + first.id);
+          } else {
+            this.coverError = COVER_TYPES_MESSAGE;
+          }
         }
       },
 
@@ -547,8 +572,33 @@
 
       // --- file rows ------------------------------------------------------------------------
 
-      noFiles() {
-        return !this.newFiles.length && !this.existingFiles.length;
+      keyOf(file) {
+        return (file.is_new ? "staged:" : "file:") + file.id;
+      },
+
+      isCover(file) {
+        return this.keyOf(file) === this.cover;
+      },
+
+      // The file in the cover slot (none or one), and the others in their usual order.
+      get coverRows() {
+        return this.files.filter((f) => this.isCover(f));
+      },
+
+      get otherRows() {
+        return this.files.filter((f) => !this.isCover(f));
+      },
+
+      idField(file) {
+        return file.is_new ? "new_file" : "file_id";
+      },
+
+      kindField(file) {
+        return (file.is_new ? "new_kind_" : "file_kind_") + file.id;
+      },
+
+      labelField(file) {
+        return (file.is_new ? "new_label_" : "file_label_") + file.id;
       },
 
       kindLabel(kind) {
@@ -568,26 +618,41 @@
         return parts.filter(Boolean).join(" · ");
       },
 
-      hasDuplicates(file) {
-        return Boolean(file && file.duplicates && file.duplicates.length);
+      // Page 1 of what the file will hold after the save.
+      thumbUrl(file, width) {
+        const staged = file.is_new ? file : file.replace;
+        if (staged) return "/uploads/" + staged.id + "/thumb.webp?w=" + width;
+        return "/files/" + file.id + "/pages/1.webp?w=" + width + "&v=" + file.version;
+      },
+
+      hasThumb(file) {
+        return file.is_new || !file.replace ? file.can_be_cover : file.replace.can_be_cover;
+      },
+
+      thumbFailed(event) {
+        if (!event.target.src.endsWith(PLACEHOLDER)) event.target.src = PLACEHOLDER;
+      },
+
+      coverable(file) {
+        return !file.remove && this.hasThumb(file);
       },
 
       // Duplicates are only reported; the user removes the file if it isn't wanted.
-      showDuplicateWarning(file) {
-        return this.hasDuplicates(file);
+      duplicatesOf(file) {
+        return (file.is_new ? file : file.replace || {}).duplicates || [];
       },
 
       dupLabel(dup) {
         return dup.pattern_name + (dup.in_trash ? " (v koši)" : "");
       },
 
-      newRowClass(file) {
-        return (this.showDuplicateWarning(file) ? "duplicate " : "") + (file.error ? "has-error" : "");
-      },
-
-      existingRowClass(file) {
-        return (file.remove ? "removed " : "") + (file.replace ? "replaced " : "") +
-          (file.error ? "has-error" : "");
+      rowClass(file) {
+        return [
+          this.coverable(file) ? "movable" : "",
+          this.dragged && this.keyOf(this.dragged) === this.keyOf(file) ? "dragged" : "",
+          file.remove ? "removed" : "",
+          file.error ? "has-error" : "",
+        ].join(" ");
       },
 
       setKind(file, event) {
@@ -596,19 +661,19 @@
         this.refreshCoverSuggestion();
       },
 
-      removeNew(file) {
-        this.newFiles = this.newFiles.filter((f) => f.id !== file.id);
-        if (this.cover === "staged:" + file.id) this.coverSourceGone();
+      // A new file is dropped from the form; an existing one is deleted on save (can be undone).
+      removeFile(file) {
+        if (this.isCover(file)) this.cover = "none";
+        if (file.is_new) this.files = this.files.filter((f) => f !== file);
+        else file.remove = true;
         this.refreshCoverSuggestion();
       },
 
-      newAsCover(file) {
-        this.newFiles = this.newFiles.filter((f) => f.id !== file.id);
-        this.coverOnly.push(file);
-        this.chooseCover("staged:" + file.id);
+      undoRemove(file) {
+        file.remove = false;
       },
 
-      // Existing files (Edit) --------------------------------------------------------------
+      // Replacing an existing file (Edit) ---------------------------------------------------
 
       kindsFor(file) {
         return file.replace ? file.replace.accepted_kinds : file.accepted_kinds;
@@ -616,24 +681,6 @@
 
       replaceId(file) {
         return file.replace ? file.replace.id : "";
-      },
-
-      replaceDupOk(file) {
-        return file.replace && file.dup_ok ? "1" : "";
-      },
-
-      removeExisting(file) {
-        file.remove = true;
-        if (this.cover === "file:" + file.id) this.coverSourceGone();
-      },
-
-      undoRemove(file) {
-        file.remove = false;
-      },
-
-      existingAsCover(file) {
-        file.remove = true;
-        this.chooseCover("file:" + file.id);
       },
 
       pickReplacement(file, event) {
@@ -653,7 +700,10 @@
           file.error = "Soubor lze nahradit jen jedním souborem, ne archivem s více soubory.";
         } else {
           file.replace = staged[0];
-          file.dup_ok = false;
+          if (this.isCover(file) && !this.coverable(file)) {
+            this.setCover("none");
+            this.coverError = COVER_TYPES_MESSAGE;
+          }
         }
       },
 
@@ -666,78 +716,115 @@
       cancelReplace(file) {
         file.replace = null;
         file.error = "";
+        if (this.isCover(file) && !this.coverable(file)) this.setCover("none");
       },
 
-      // --- cover ----------------------------------------------------------------------------
+      // --- cover slot -----------------------------------------------------------------------
 
-      coverOptions() {
-        const options = [];
-        if (this.mode === "edit" && this.hasCover) {
-          options.push({ value: "keep", label: "Ponechat současný náhled" });
-        }
-        options.push({ value: "none",
-          label: this.mode === "edit" && this.hasCover ? "Odstranit náhled" : "Bez náhledu" });
-        for (const item of this.coverOnly) {
-          options.push({ value: "staged:" + item.id, id: item.id, label: item.original_name,
-            hint: "jen jako náhled", removable: true });
-        }
-        for (const file of this.newFiles) {
-          if (file.can_be_cover) {
-            options.push({ value: "staged:" + file.id, label: file.original_name,
-              hint: "nový soubor" });
-          }
-        }
-        for (const file of this.existingFiles) {
-          const value = "file:" + file.id;
-          if (file.can_be_cover && (!file.remove || this.cover === value)) {
-            options.push({ value, label: file.name,
-              hint: file.remove ? "soubor střihu, při uložení se odebere" : "soubor střihu" });
-          }
-        }
-        return options;
-      },
-
-      chooseCover(value) {
-        this.cover = value;
+      setCover(key) {
+        this.cover = key;
         this.coverTouched = true;
         this.coverError = "";
+        const file = this.coverRows[0];
+        this.coverMessage = file ? "Náhled: " + file.name : "Střih je bez náhledu.";
       },
 
-      coverSourceGone() {
-        this.cover = this.mode === "edit" && this.hasCover ? "keep" : "none";
+      // The button does the same as dragging; the row moves, so the focus goes with it.
+      toggleCover(file) {
+        const key = this.keyOf(file);
+        this.setCover(this.isCover(file) ? "none" : key);
+        this.$nextTick(() => {
+          const row = document.querySelector('[data-file-key="' + key + '"] .cover-toggle');
+          if (row) row.focus();
+        });
       },
 
-      removeCoverOnly(id) {
-        this.coverOnly = this.coverOnly.filter((c) => c.id !== id);
-        if (this.cover === "staged:" + id) this.coverSourceGone();
+      coverToggleText(file) {
+        return this.isCover(file) ? "Zrušit náhled" : "Použít jako náhled";
       },
 
-      pickCover(event) {
-        const input = event.target;
-        const picked = input.files && input.files[0];
-        input.value = "";
-        if (!picked) return;
-        this.coverError = "";
-        this.enqueue([{ file: picked, relPath: picked.name }], { type: "cover" });
+      slotClass() {
+        return [
+          this.coverRows.length ? "" : "vacant",
+          this.dragged && !this.isCover(this.dragged) ? "ready" : "",
+          this.dropTarget === "cover" || this.dragTarget === "cover" ? "over" : "",
+        ].join(" ");
       },
 
-      coverResult(result) {
-        const staged = result.files || [];
-        if (result.error) {
-          this.coverError = result.error;
-        } else if (staged.length !== 1 || !staged[0].can_be_cover) {
-          this.coverError = "Náhled lze vytvořit jen z jednoho obrázku (JPEG, PNG, WebP) nebo PDF.";
-        } else {
-          this.coverOnly.push(staged[0]);
-          this.chooseCover("staged:" + staged[0].id);
+      listClass() {
+        return [
+          this.dragged && this.isCover(this.dragged) ? "ready" : "",
+          this.dragTarget === "list" ? "over" : "",
+        ].join(" ");
+      },
+
+      // Dragging a row: into the slot (cover) or from it back to the list (no cover). Pointer
+      // events, because HTML drag and drop doesn't work with touch. Touch drags only by the
+      // handle, so the page still scrolls by swiping over the rows.
+      pressRow(file, event) {
+        if (event.button !== 0 || press || !this.coverable(file)) return;
+        const onHandle = event.target.closest(".file-grip");
+        if (!onHandle && (event.pointerType !== "mouse" ||
+            event.target.closest("a, button, input, select, label"))) return;
+        event.preventDefault();
+        press = { file, x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+      },
+
+      moveRow(event) {
+        if (!press || event.pointerId !== press.pointerId) return;
+        const { clientX: x, clientY: y } = event;
+        if (!this.dragged) {
+          if (Math.hypot(x - press.x, y - press.y) < DRAG_THRESHOLD) return;
+          this.dragged = press.file;
+          requestAnimationFrame(() => this.scrollWhileDragging());
         }
+        press.x = x;
+        press.y = y;
+        this.$refs.ghost.style.transform = "translate(" + (x + 12) + "px, " + (y + 12) + "px)";
+        scrollStep = y < SCROLL_EDGE ? y - SCROLL_EDGE
+          : Math.max(0, y - (window.innerHeight - SCROLL_EDGE));
+        this.findDragTarget();
       },
 
-      // Add: preselect the suggested cover (importer.suggest_cover) until the user picks one.
+      findDragTarget() {
+        const target = this.isCover(this.dragged) ? "list" : "cover";
+        const el = target === "list" ? this.$refs.list : this.$refs.slot;
+        this.dragTarget = inside(el, press.x, press.y) ? target : "";
+      },
+
+      scrollWhileDragging() {
+        if (!this.dragged) return;
+        if (scrollStep) {
+          window.scrollBy(0, scrollStep / 4);
+          this.findDragTarget();
+        }
+        requestAnimationFrame(() => this.scrollWhileDragging());
+      },
+
+      releaseRow(event) {
+        if (!press || event.pointerId !== press.pointerId) return;
+        const { dragged, dragTarget } = this;
+        this.cancelDrag();
+        if (dragged && dragTarget === "cover") this.setCover(this.keyOf(dragged));
+        if (dragged && dragTarget === "list") this.setCover("none");
+      },
+
+      cancelDrag() {
+        press = null;
+        scrollStep = 0;
+        this.dragged = null;
+        this.dragTarget = "";
+      },
+
+      draggedName() {
+        return this.dragged ? this.dragged.name : "";
+      },
+
+      // Add: the suggested cover (importer.suggest_cover) is in the slot until the user changes it.
       refreshCoverSuggestion() {
         if (this.mode !== "new" || this.coverTouched) return;
-        const candidates = this.newFiles.map((f) => ({ id: f.id, name: f.original_name,
-          type: f.type, kind: f.kind }));
+        const candidates = this.files.map((f) => ({ id: f.id, name: f.name, type: f.type,
+          kind: f.kind }));
         if (!candidates.length) {
           this.cover = "none";
           return;
@@ -749,7 +836,9 @@
         })
           .then((r) => (r.ok ? r.json() : { id: null }))
           .then((body) => {
-            if (!this.coverTouched) this.cover = body.id ? "staged:" + body.id : "none";
+            if (this.coverTouched) return;
+            const found = this.files.some((f) => f.is_new && f.id === body.id);
+            this.cover = found ? "staged:" + body.id : "none";
           })
           .catch(() => {});
       },

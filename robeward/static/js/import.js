@@ -89,7 +89,7 @@
       items: [],
       skipped: [],
       counts: {},
-      results: {}, // row key -> {status, message, errors, warning, ...}
+      results: {}, // row key -> {status, message, errors, ...}
       selected: {},
       expanded: {},
       onlyFailed: false,
@@ -446,11 +446,6 @@
         this.clearFieldError(row, "cover");
         this.changed(true);
       },
-      coverOnly(row, f) {
-        this.rowEdit(row.key).cover = f.path;
-        this.fileEdit(f.path).import = false;
-        this.changed(true);
-      },
       toggleExcluded(row) {
         this.rowEdit(row.key).excluded = !row.excluded;
         this.changed(true);
@@ -735,14 +730,12 @@
       },
       rowMessage(row) {
         const r = this.resultOf(row);
-        if (r && r.warning) return r.warning;
         if (r && r.message) return r.message;
         return "";
       },
       messageClass(row) {
         const r = this.resultOf(row);
         if (r && r.status === "error") return "status-err";
-        if (r && r.warning) return "status-warn";
         return "muted";
       },
       rowErrors(row) {
@@ -809,9 +802,6 @@
       },
       duplicateTitle(f) {
         return "Stejný soubor už je ve střihu: " + f.duplicates.map((d) => d.pattern_name).join(", ");
-      },
-      coverOptionLabel(opt) {
-        return opt.imported ? opt.name : opt.name + " (neimportuje se)";
       },
       nodeTitle(node) {
         const kind = node.kind === "archive" ? " (archiv)" : "";

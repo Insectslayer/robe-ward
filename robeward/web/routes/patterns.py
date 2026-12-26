@@ -8,12 +8,11 @@ component ``patternForm`` (static/js/pattern_form.js) keeps these fields in sync
   stored with ``tags.find_or_create`` in the same transaction as the pattern, so a failed save
   creates no tags);
 - ``size`` (repeated size id);
-- new files: ``new_file`` (repeated staged id) with ``new_kind_<id>``, ``new_label_<id>`` and
-  ``new_dup_ok_<id>`` (duplicate acknowledged; only kept for the re-rendered form);
-- ``cover_only`` (repeated staged id): uploads that are only a cover source ("Jen jako náhled");
+- new files: ``new_file`` (repeated staged id) with ``new_kind_<id>`` and ``new_label_<id>``;
 - existing files (Edit): ``file_id`` (repeated) with ``file_kind_<id>``, ``file_label_<id>``,
   ``file_replace_<id>`` (staged id of the new content) and ``file_remove`` (repeated id);
-- ``cover``: ``keep``, ``none``, ``staged:<staged id>`` or ``file:<file id>``; ``cover_touched``;
+- ``cover``: the file in the cover slot, ``staged:<staged id>`` or ``file:<file id>``; ``none``; or
+  ``keep`` (no change, posted without JavaScript); ``cover_touched`` (Add: no more suggestions);
 - ``updated_at`` (Edit, optimistic concurrency).
 
 On an error the whole form is rendered again from the posted values, so nothing typed or
@@ -29,7 +28,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, StreamingResponse
 from starlette.datastructures import FormData
 
-from robeward import covers, db, filetypes, staging
+from robeward import db, filetypes, staging
 from robeward.filetypes import FileType
 from robeward.models import ConflictError, NotFound, ValidationError, patterns
 from robeward.models import files as files_model
@@ -62,10 +61,9 @@ class FormState:
 
     data: patterns.PatternInput = field(default_factory=patterns.PatternInput)
     new_tags: list[tuple[str, str]] = field(default_factory=list)
-    new_files: list[dict] = field(default_factory=list)  # {staged_id, kind, label, dup_ok}
-    cover_only: list[str] = field(default_factory=list)
+    new_files: list[dict] = field(default_factory=list)  # {staged_id, kind, label}
     file_ids: list[int] = field(default_factory=list)
-    file_edits: dict[int, dict] = field(default_factory=dict)  # id -> {kind, label, dup_ok}
+    file_edits: dict[int, dict] = field(default_factory=dict)  # id -> {kind, label}
     file_remove: list[int] = field(default_factory=list)
     file_replace: dict[int, str] = field(default_factory=dict)
     cover: str = "keep"
@@ -101,16 +99,14 @@ class FormState:
         }
 
     def staged_ids(self) -> list[str]:
-        return ([f["staged_id"] for f in self.new_files] + self.cover_only
-                + list(self.file_replace.values()))
+        return [f["staged_id"] for f in self.new_files] + list(self.file_replace.values())
 
     def drop_staged(self, missing: set[str]) -> None:
         """Forget staged files that no longer exist (e.g. cleaned up after 24 h)."""
         self.new_files = [f for f in self.new_files if f["staged_id"] not in missing]
-        self.cover_only = [s for s in self.cover_only if s not in missing]
         self.file_replace = {k: v for k, v in self.file_replace.items() if v not in missing}
         if self.cover.removeprefix("staged:") in missing:
-            self.cover = "keep"
+            self.cover = "none"
 
 
 def _int(value: Any) -> int | None:
@@ -158,14 +154,12 @@ def parse_form(form: FormData) -> FormState:
     )
     state.new_files = [
         {"staged_id": sid, "kind": text(f"new_kind_{sid}") or None,
-         "label": text(f"new_label_{sid}"), "dup_ok": bool(form.get(f"new_dup_ok_{sid}"))}
+         "label": text(f"new_label_{sid}")}
         for sid in _unique(form.getlist("new_file"))
     ]
-    state.cover_only = _unique(form.getlist("cover_only"))
     state.file_ids = _ints(form.getlist("file_id"))
     state.file_edits = {
-        fid: {"kind": text(f"file_kind_{fid}") or None, "label": text(f"file_label_{fid}"),
-              "dup_ok": bool(form.get(f"file_dup_ok_{fid}"))}
+        fid: {"kind": text(f"file_kind_{fid}") or None, "label": text(f"file_label_{fid}")}
         for fid in state.file_ids
     }
     state.file_remove = _ints(form.getlist("file_remove"))
@@ -179,12 +173,11 @@ def parse_form(form: FormData) -> FormState:
 
 def state_from_pattern(conn, pattern_id: int, row: dict) -> FormState:
     """The Edit form's values for a stored pattern."""
-    files = files_model.list_files(conn, pattern_id, include_cover=False)
+    files = files_model.list_files(conn, pattern_id)
     return FormState(
         data=patterns.input_for(conn, pattern_id),
         file_ids=[f["id"] for f in files],
-        file_edits={f["id"]: {"kind": f["kind"], "label": f["label"] or "", "dup_ok": False}
-                    for f in files},
+        file_edits={f["id"]: {"kind": f["kind"], "label": f["label"] or ""} for f in files},
         cover="keep",
         updated_at=row["updated_at"],
     )
@@ -235,15 +228,26 @@ def _sizes_view(conn, state: FormState) -> dict:
     return {"systems": systems, "selected": [i for i in state.data.size_ids if i in known]}
 
 
+def _staged_file_view(config, staged_id: str) -> dict | None:
+    """A new file as an item of the form's file list (the same shape as an existing file)."""
+    data = _staged_view(config, staged_id)
+    if data is not None:
+        data.update(is_new=True, name=data["original_name"], remove=False, replace=None)
+    return data
+
+
 def _existing_files_view(conn, config, pattern_id: int, state: FormState,
                          errors: dict[str, str]) -> list[dict]:
     removed = set(state.file_remove)
     views = []
-    for f in files_model.list_files(conn, pattern_id, include_cover=False):
+    for f in files_model.list_files(conn, pattern_id):
         edit = state.file_edits.get(f["id"], {})
         replacement = state.file_replace.get(f["id"])
         views.append({
             "id": f["id"],
+            "is_new": False,
+            "is_cover": bool(f["is_cover"]),
+            "version": (f["sha256"] or "")[:12],
             "name": f["original_filename"] or f["display_name"],
             "kind": edit.get("kind") or f["kind"],
             "label": edit.get("label", f["label"] or "") or "",
@@ -257,7 +261,6 @@ def _existing_files_view(conn, config, pattern_id: int, state: FormState,
                                if filetypes.accepted_for_kind(k, f["type"])],
             "remove": f["id"] in removed,
             "replace": _staged_view(config, replacement) if replacement else None,
-            "dup_ok": bool(edit.get("dup_ok")),
             "error": errors.get(f"file:{f['id']}"),
         })
     return views
@@ -269,30 +272,24 @@ def render_form(request: Request, conn, config, state: FormState, *, pattern: di
     errors = dict(errors or {})
     new_files = []
     for spec in state.new_files:
-        view = _staged_view(config, spec["staged_id"])
+        view = _staged_file_view(config, spec["staged_id"])
         if view is None:
             continue
         view.update(kind=spec["kind"] or view["suggested_kind"], label=spec["label"] or "",
-                    dup_ok=spec["dup_ok"], error=errors.get(f"file:{spec['staged_id']}"))
+                    error=errors.get(f"file:{spec['staged_id']}"))
         new_files.append(view)
-    cover_only = [v for v in (_staged_view(config, sid) for sid in state.cover_only) if v]
     existing = (_existing_files_view(conn, config, pattern["id"], state, errors)
                 if pattern else [])
-    has_cover = bool(pattern and covers.get_cover(conn, pattern["id"]))
     cover = state.cover
-    if cover == "keep" and not has_cover:
-        cover = "none"
+    if cover == "keep":
+        cover = next((f"file:{f['id']}" for f in existing if f["is_cover"]), "none")
     form_state = {
         "mode": "edit" if pattern else "new",
-        "patternId": pattern["id"] if pattern else None,
         "name": state.data.name,
         "nameAuto": not state.data.name.strip(),
-        "newFiles": new_files,
-        "coverOnly": cover_only,
-        "existingFiles": existing,
+        "files": existing + new_files,
         "cover": cover,
         "coverTouched": state.cover_touched or bool(pattern),
-        "hasCover": has_cover,
         "kindLabels": {k: filetypes.KIND_LABELS[k] for k in filetypes.FILE_KINDS},
         "typeLabels": {str(t): label for t, label in filetypes.TYPE_LABELS.items()},
     }
@@ -400,7 +397,6 @@ def detail(pid: int, request: Request, conn: DbConn, sort: str = "kind"):
     info = patterns.detail(conn, pid, sort, include_deleted=True)
     if info is None:
         raise HTTPException(404)
-    info["files"] = [f for f in info["files"] if f["kind"] != "cover"]
     return render(request, "patterns/detail.html", {**info, "sort": sort, "pid": pid})
 
 

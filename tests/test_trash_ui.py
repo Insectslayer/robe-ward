@@ -64,7 +64,7 @@ def test_trash_page_lists_deleted_patterns(client, conn, config):
     page = client.get("/trash")
     assert "Ella" in page.text and "Bára" in page.text and "Aktivní" not in page.text
     assert "2\xa0střihy" in page.text
-    assert "3\xa0soubory" in page.text  # Ella's files without the cover
+    assert "4\xa0soubory" in page.text
     assert f"/patterns/{first}/cover.webp?w=160" in page.text
     assert f'action="/patterns/{first}/restore"' in page.text
     assert f'action="/patterns/{second}/purge"' in page.text

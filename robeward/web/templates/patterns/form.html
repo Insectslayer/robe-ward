@@ -37,6 +37,10 @@
   {% if editing %}<input type="hidden" name="updated_at" value="{{ state.updated_at or '' }}">{% endif %}
 
   <div class="form-grid">
+    <div class="form-side">
+      {% include "patterns/_form_files.html" %}
+    </div>
+
     <div class="form-main">
       {# --- Základní údaje ------------------------------------------------------------------ #}
       <fieldset>
@@ -122,9 +126,9 @@
               <button type="button" class="primary" @click="createSystem" :disabled="saving">Vytvořit soustavu</button>
               <button type="button" @click="cancelCreate">Zrušit</button>
             </div>
-            <p class="wf-note">Soustava se uloží hned (POST /sizes), ne až s formulářem. Upravit ji lze v Nastavení → Seznamy.</p>
+            <p class="muted small">Soustava se uloží hned, ne až s formulářem. Upravit ji lze v Nastavení → Seznamy.</p>
           </div>
-          <p class="wf-note">Zvolte rozsah od–do (zaškrtne všechny velikosti mezi), pak případně jednotlivé velikosti odškrtněte.</p>
+          <p class="muted small" x-show="!noneShown">Rozsah od–do zaškrtne všechny velikosti mezi; jednotlivé pak můžete odškrtnout.</p>
           <noscript>
             {% for sid in sizes.selected %}<input type="hidden" name="size" value="{{ sid }}">{% endfor %}
             <div class="hint">Úprava velikostí vyžaduje JavaScript; uložení je zachová.</div>
@@ -159,11 +163,6 @@
         <legend><label for="notes" class="inline">Poznámky</label></legend>
         {{ md_editor("notes", data.notes) }}
       </fieldset>
-    </div>
-
-    <div class="form-side">
-      {% include "patterns/_form_files.html" %}
-      {% include "patterns/_form_cover.html" %}
     </div>
   </div>
 

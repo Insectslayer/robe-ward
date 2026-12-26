@@ -98,7 +98,7 @@ def test_duplicates(config, conn):
         pid = conn.execute(
             "INSERT INTO patterns (name, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?)",
             (name, now, now, deleted)).lastrowid
-        for kind in ("pattern", "other", "cover"):
+        for kind in ("pattern", "other"):
             conn.execute(
                 "INSERT INTO pattern_files (pattern_id, kind, stored_path, sha256, added_at) "
                 "VALUES (?, ?, 'x', ?, ?)", (pid, kind, first.sha256, now))

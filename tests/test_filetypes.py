@@ -68,7 +68,6 @@ def test_kinds_and_paths():
     assert filetypes.accepted_for_kind("pattern", FileType.PDF)
     assert not filetypes.accepted_for_kind("pattern", FileType.PNG)
     assert filetypes.accepted_for_kind("instructions", FileType.MD)
-    assert not filetypes.accepted_for_kind("cover", FileType.WEBP)
     assert filetypes.type_for_path("3/files/7-Ella.JPG") == FileType.JPEG
     assert filetypes.type_for_path("3/files/7-cover.webp") == FileType.WEBP
     assert filetypes.type_for_path("x.zip") is None

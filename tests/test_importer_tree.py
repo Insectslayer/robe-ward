@@ -272,23 +272,23 @@ def test_status_follows_uploads_and_commit_spec():
     (row,) = propose(tree, state).rows
     assert row.status == importer.PENDING
     assert tree.upload == ["Ella/cover.jpg"]
-    # "Jen jako náhled": the cover isn't imported but must still be uploaded.
+    # An unticked file can't be the cover: the next suggestion takes its place.
     state.files["Ella/cover.jpg"] = {"import": False}
     (row,) = propose(tree, state).rows
-    assert row.cover == "Ella/cover.jpg" and row.status == importer.PENDING
+    assert row.cover == "Ella/navod.pdf" and row.status == importer.READY
+    state.files["Ella/cover.jpg"] = {"import": True}
     uploads["Ella/cover.jpg"] = uploaded("Ella/cover.jpg", "c" * 32, type_="jpeg", kind="other")
     tree = group_files(picked(*paths, uploads=uploads))
     proposal = propose(tree, state)
     (row,) = proposal.rows
     assert row.status == importer.READY
     data = proposal.items[0]
-    assert data["cover_only"] is True
-    assert {o["path"]: o["imported"] for o in data["cover_options"]} == {
-        "Ella/A0/strih.pdf": True, "Ella/cover.jpg": False, "Ella/navod.pdf": True}
+    assert {o["path"] for o in data["cover_options"]} == set(paths)
     assert row.commit_spec() == {
         "key": "Ella", "name": "Ella",
         "tags": {"garment_type": [], "audience": [], "fabric": [], "general": []},
-        "files": [{"staged_id": "a" * 32, "kind": "instructions"},
+        "files": [{"staged_id": "c" * 32, "kind": "other"},
+                  {"staged_id": "a" * 32, "kind": "instructions"},
                   {"staged_id": "b" * 32, "kind": "pattern"}],
         "cover": {"staged_id": "c" * 32},
     }

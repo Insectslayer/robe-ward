@@ -1,17 +1,97 @@
-{# Files section of the pattern form; state and logic in the "patternForm" component. #}
-<fieldset class="files-field{% if errors.files %} error{% endif %}">
-  <legend>Soubory</legend>
+{# Files of the pattern form; state and logic in the "patternForm" component. The first place of
+   the list is the cover slot (SPEC §5.6): the PDF or image in it is the pattern's cover. #}
 
-  <div class="dropzone" :class="dropClass()" @dragover.prevent="dragOver" @dragleave="dragLeave" @drop.prevent="drop">
-    <p>Přetáhněte sem soubory, celé složky nebo archivy ZIP/TAR.</p>
-    <p class="toolbar center">
-      <label class="button">Vybrat soubory…<input type="file" multiple class="visually-hidden" @change="pickFiles"></label>
-      <label class="button">Vybrat složku…<input type="file" multiple webkitdirectory class="visually-hidden" @change="pickFiles"></label>
-    </p>
-    <p class="small">PDF, obrázky JPEG/PNG/WebP a texty .txt/.md. Archiv se rozbalí jako složka.</p>
+{# One file; "file" is the x-for variable. The same row is used in the slot and in the list. #}
+{% macro file_row(in_slot) %}
+<div class="file-row" :class="rowClass(file)" :data-file-key="keyOf(file)" @pointerdown="pressRow(file, $event)">
+  <input type="hidden" :name="idField(file)" :value="file.id">
+  <template x-if="!file.is_new">
+    <div hidden>
+      <input type="hidden" name="file_remove" :value="file.id" :disabled="!file.remove">
+      <input type="hidden" :name="'file_replace_' + file.id" :value="replaceId(file)">
+    </div>
+  </template>
+  <div class="file-grip" :title="coverable(file) ? '{{ 'Přetažením do seznamu náhled zrušíte' if in_slot else 'Přetažením nahoru bude soubor náhledem' }}' : ''">
+    <span class="grip-dots" aria-hidden="true"></span>
+    <template x-if="hasThumb(file)">
+      <img class="file-thumb" :src="thumbUrl(file, {{ 320 if in_slot else 160 }})" alt="" loading="lazy" draggable="false" @error="thumbFailed">
+    </template>
+    <template x-if="!hasThumb(file)"><span class="file-thumb file-thumb--text" aria-hidden="true">TXT</span></template>
   </div>
-  <noscript><p class="error-text">Nahrávání souborů vyžaduje JavaScript.</p></noscript>
-  {{ field_error(errors, "files") }}
+  <div class="file-body">
+    <div class="file-head">
+      <strong x-text="file.name"></strong>
+      <span class="badge" x-show="file.is_new">nový</span>
+      <div class="muted small"><span x-text="folderOf(file)"></span> <span x-text="metaText(file)"></span></div>
+    </div>
+    <template x-if="file.replace">
+      <div class="file-note">
+        <span>Nahradí se souborem <strong x-text="file.replace.original_name"></strong>
+          <span class="muted small" x-text="metaText(file.replace)"></span></span>
+        <button type="button" class="small" @click="cancelReplace(file)">Zrušit nahrazení</button>
+        <div class="status-warn" x-show="replaceKindProblem(file)" x-text="replaceKindProblem(file)"></div>
+      </div>
+    </template>
+    <template x-if="duplicatesOf(file).length">
+      <div class="file-note status-warn">
+        <span>Tento soubor už v knihovně je:</span>
+        <template x-for="dup in duplicatesOf(file)" :key="dup.pattern_id">
+          <a :href="'/patterns/' + dup.pattern_id" target="_blank" x-text="dupLabel(dup)"></a>
+        </template>
+      </div>
+    </template>
+    <div class="file-fields" x-show="!file.remove">
+      <select :name="kindField(file)" aria-label="Druh souboru" @change="setKind(file, $event)">
+        <template x-for="kind in kindsFor(file)" :key="kind">
+          <option :value="kind" x-text="kindLabel(kind)" :selected="kind === file.kind"></option>
+        </template>
+      </select>
+      <input type="text" :name="labelField(file)" x-model="file.label" aria-label="Popisek souboru" placeholder="Popisek, např. A4 s přídavky">
+    </div>
+    <div class="error-text" x-show="file.error" x-text="file.error"></div>
+    <div class="file-actions" x-show="!file.remove">
+      <button type="button" class="small quiet cover-toggle" x-show="coverable(file)" @click="toggleCover(file)" x-text="coverToggleText(file)"></button>
+      <template x-if="!file.is_new">
+        <label class="button small quiet">Nahradit…<input type="file" class="visually-hidden" @change="pickReplacement(file, $event)"></label>
+      </template>
+      <button type="button" class="small quiet" @click="removeFile(file)">Odebrat</button>
+    </div>
+    <div class="file-removed" x-show="file.remove">
+      <span class="status-err">Při uložení se odstraní.</span>
+      <button type="button" class="small" @click="undoRemove(file)">Vrátit</button>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+<fieldset class="files-field{% if errors.files or errors.cover %} error{% endif %}"
+          @dragover.prevent="dropOver($event, 'files')" @dragleave="dropLeave" @drop.prevent="drop($event, 'files')"
+          @pointermove.window="moveRow" @pointerup.window="releaseRow" @pointercancel.window="cancelDrag"
+          @keydown.escape.window="cancelDrag">
+  <legend>Soubory</legend>
+  <input type="hidden" name="cover" value="keep" :value="cover">
+  <input type="hidden" name="cover_touched" :value="coverTouched ? '1' : ''">
+
+  <div class="cover-slot" :class="slotClass()" x-ref="slot" x-cloak
+       @dragover.prevent.stop="dropOver($event, 'cover')" @drop.prevent.stop="drop($event, 'cover')">
+    <h3>Náhled</h3>
+    <template x-for="file in coverRows" :key="file.id">{{ file_row(true) }}</template>
+    <template x-if="!coverRows.length">
+      <div class="slot-empty">
+        <img src="/static/img/cover-placeholder.svg" alt="" draggable="false">
+        <p><strong>Bez náhledu</strong><br>
+          <span class="muted">Přetáhněte sem PDF nebo obrázek. U PDF se použije první strana.</span></p>
+      </div>
+    </template>
+    <div class="error-text" x-show="coverError" x-text="coverError"></div>
+    {{ field_error(errors, "cover") }}
+  </div>
+  <div class="visually-hidden" role="status" x-text="coverMessage"></div>
+
+  <div class="form-files" :class="listClass()" x-ref="list" x-cloak>
+    <template x-for="file in otherRows" :key="keyOf(file)">{{ file_row(false) }}</template>
+  </div>
+  <div class="drag-ghost" x-ref="ghost" x-show="dragged" x-cloak x-text="draggedName()"></div>
 
   <ul class="upload-list" x-show="uploads.length" x-cloak>
     <template x-for="upload in uploads" :key="upload.key">
@@ -34,100 +114,15 @@
       </template>
     </ul>
   </div>
+  {{ field_error(errors, "files") }}
 
-  {# Existing files (Edit) #}
-  <template x-for="file in existingFiles" :key="file.id">
-    <div class="file-row" :class="existingRowClass(file)">
-      <input type="hidden" name="file_id" :value="file.id">
-      <input type="hidden" name="file_remove" :value="file.id" :disabled="!file.remove">
-      <input type="hidden" :name="'file_replace_' + file.id" :value="replaceId(file)">
-      <input type="hidden" :name="'file_dup_ok_' + file.id" :value="replaceDupOk(file)">
-      <div class="file-head">
-        <strong x-text="file.name"></strong>
-        <span class="muted small" x-text="metaText(file)"></span>
-      </div>
-      <template x-if="file.remove">
-        <div class="toolbar">
-          <span class="status-err">Soubor se při uložení odstraní.</span>
-          <button type="button" class="small" @click="undoRemove(file)">Vrátit</button>
-        </div>
-      </template>
-      <template x-if="file.replace">
-        <div class="replace-info">
-          <span>Nahradí se souborem <strong x-text="file.replace.original_name"></strong>
-            <span class="muted small" x-text="metaText(file.replace)"></span></span>
-          <button type="button" class="small" @click="cancelReplace(file)">Zrušit nahrazení</button>
-          <div class="status-warn" x-show="replaceKindProblem(file)" x-text="replaceKindProblem(file)"></div>
-          <template x-if="hasDuplicates(file.replace)">
-            <div class="status-warn">Stejný soubor už je u:
-              <template x-for="dup in file.replace.duplicates" :key="dup.pattern_id">
-                <a :href="'/patterns/' + dup.pattern_id" target="_blank" x-text="dupLabel(dup)"></a>
-              </template>
-            </div>
-          </template>
-        </div>
-      </template>
-      <div class="file-fields" x-show="!file.remove">
-        <label>Druh
-          <select :name="'file_kind_' + file.id" @change="setKind(file, $event)">
-            <template x-for="kind in kindsFor(file)" :key="kind">
-              <option :value="kind" x-text="kindLabel(kind)" :selected="kind === file.kind"></option>
-            </template>
-          </select>
-        </label>
-        <label>Popisek
-          <input type="text" :name="'file_label_' + file.id" x-model="file.label" placeholder="např. A4 se švovými přídavky">
-        </label>
-      </div>
-      <div class="error-text" x-show="file.error" x-text="file.error"></div>
-      <div class="toolbar file-actions" x-show="!file.remove">
-        <label class="button small">Nahradit soubor…<input type="file" class="visually-hidden" @change="pickReplacement(file, $event)"></label>
-        <button type="button" class="small" x-show="file.can_be_cover" @click="existingAsCover(file)">Jen jako náhled</button>
-        <button type="button" class="small danger" @click="removeExisting(file)">Odebrat</button>
-      </div>
+  <div class="dropzone" :class="dropTarget === 'files' ? 'over' : ''">
+    <p>Přetáhněte sem soubory, celé složky nebo archivy ZIP/TAR.</p>
+    <div class="toolbar center">
+      <label class="button">Vybrat soubory…<input type="file" multiple class="visually-hidden" @change="pickFiles"></label>
+      <label class="button">Vybrat složku…<input type="file" multiple webkitdirectory class="visually-hidden" @change="pickFiles"></label>
     </div>
-  </template>
-
-  {# New (staged) files #}
-  <template x-for="file in newFiles" :key="file.id">
-    <div class="file-row new" :class="newRowClass(file)">
-      <input type="hidden" name="new_file" :value="file.id">
-      <input type="hidden" :name="'new_dup_ok_' + file.id" :value="file.dup_ok ? '1' : ''">
-      <div class="file-head">
-        <strong x-text="file.original_name"></strong>
-        <span class="badge">nový</span>
-        <span class="muted small" x-text="folderOf(file)"></span>
-        <span class="muted small" x-text="metaText(file)"></span>
-      </div>
-      <template x-if="showDuplicateWarning(file)">
-        <div class="dup-warning">
-          <span>Tento soubor už v knihovně je:</span>
-          <template x-for="dup in file.duplicates" :key="dup.pattern_id">
-            <a :href="'/patterns/' + dup.pattern_id" target="_blank" x-text="dupLabel(dup)"></a>
-          </template>
-        </div>
-      </template>
-      <div class="file-fields">
-        <label>Druh
-          <select :name="'new_kind_' + file.id" @change="setKind(file, $event)">
-            <template x-for="kind in file.accepted_kinds" :key="kind">
-              <option :value="kind" x-text="kindLabel(kind)" :selected="kind === file.kind"></option>
-            </template>
-          </select>
-        </label>
-        <label>Popisek
-          <input type="text" :name="'new_label_' + file.id" x-model="file.label" placeholder="např. A4 se švovými přídavky">
-        </label>
-      </div>
-      <div class="error-text" x-show="file.error" x-text="file.error"></div>
-      <div class="toolbar file-actions">
-        <button type="button" class="small" x-show="file.can_be_cover" @click="newAsCover(file)">Jen jako náhled</button>
-        <button type="button" class="small" @click="removeNew(file)">Odebrat</button>
-      </div>
-    </div>
-  </template>
-
-  <p class="muted" x-show="noFiles()">Zatím žádné soubory.</p>
-  <p class="wf-note">Druh navrhne aplikace podle názvu a typu (návod / střih / ostatní). Soubory se uloží až tlačítkem Uložit;
-    nahrané a neuložené soubory server smaže po 24 hodinách.</p>
+    <p class="small">PDF, obrázky JPEG/PNG/WebP a texty .txt/.md. Archiv se rozbalí jako složka.</p>
+  </div>
+  <noscript><p class="error-text">Úprava souborů vyžaduje JavaScript; uložení je zachová.</p></noscript>
 </fieldset>

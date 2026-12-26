@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from PIL import Image
 
-from robeward import covers, filetypes, markdown, storage, thumbs
+from robeward import filetypes, markdown, storage, thumbs
 from robeward.filetypes import FileType
 from robeward.models import files as files_model
 from robeward.models import patterns
@@ -56,9 +56,7 @@ def content_disposition(disposition: str, filename: str) -> str:
 
 
 def download_name(row) -> str:
-    """Filename offered for a stored file: the original name (the cover: ``náhled.webp``)."""
-    if row["kind"] == "cover":
-        return files_model.COVER_ZIP_NAME
+    """Filename offered for a stored file: the original name."""
     return storage.sanitize_filename(row["original_filename"]
                                      or PurePosixPath(row["stored_path"]).name)
 
@@ -145,26 +143,16 @@ def page_thumbnail(file_id: int, page: int, request: Request, conn: DbConn, conf
 @router.get("/patterns/{pattern_id}/cover.webp")
 def cover(pattern_id: int, request: Request, conn: DbConn, config: AppConfig,
           w: int | None = None, v: str | None = None):
-    """The pattern's cover (resized when ``w`` is given), or a redirect to the placeholder."""
+    """A thumbnail of the file marked as the cover (§5.6), or a redirect to the placeholder."""
     if patterns.get(conn, pattern_id, include_deleted=True) is None:
         raise HTTPException(404)
-    row = covers.get_cover(conn, pattern_id)
-    path = None
-    if row is not None:
-        if w is None:
-            try:
-                path = files_model.file_abspath(config, row)
-            except ValueError:
-                path = None
-            if path is not None and not path.is_file():
-                path = None
-        else:
-            path = thumbs.thumbnail_path(config, row, 1, w)
+    row = files_model.get_cover(conn, pattern_id)
+    width = thumbs.WIDTHS[-1] if w is None else thumbs.clamp_width(w)
+    path = thumbs.thumbnail_path(config, row, 1, width) if row is not None else None
     if row is None or path is None:
         return RedirectResponse(PLACEHOLDER_URL, status_code=302,
                                 headers={"Cache-Control": CACHE_REVALIDATE})
     version = version_of(row)
-    width = "full" if w is None else thumbs.clamp_width(w)
     etag = f'"{version or row["id"]}-cover-w{width}"'
     return _cached_image(request, path, etag, bool(version) and v == version)
 

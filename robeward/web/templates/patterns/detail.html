@@ -33,7 +33,7 @@
         {% if pattern.is_favorite %}<span class="badge favorite">★ Oblíbený</span>{% endif %}
         {% if pattern.is_made %}<span class="badge made">✓ Ušito</span>{% endif %}
       </div>
-      {% if not in_trash or files or cover %}
+      {% if not in_trash or files %}
       {# A plain <details>, so it works without JS; app.js closes it on Escape or a click elsewhere. #}
       <details class="menu">
         <summary aria-label="Akce se střihem" title="Akce se střihem">
@@ -46,7 +46,7 @@
             <button type="submit">{{ "Odebrat z oblíbených" if pattern.is_favorite else "Přidat do oblíbených" }}</button>
           </form></li>
           {% endif %}
-          {% if files or cover %}<li><a href="/patterns/{{ pid }}/files.zip" title="Všechny soubory střihu v jednom archivu ZIP" download>Stáhnout vše</a></li>{% endif %}
+          {% if files %}<li><a href="/patterns/{{ pid }}/files.zip" title="Všechny soubory střihu v jednom archivu ZIP" download>Stáhnout vše</a></li>{% endif %}
           {% if not in_trash %}
           <li class="menu-danger"><form method="post" action="/patterns/{{ pid }}/delete">
             <button type="submit" title="Přesune střih do koše, odkud jde obnovit">Smazat</button>

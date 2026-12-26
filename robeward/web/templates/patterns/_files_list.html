@@ -1,4 +1,4 @@
-{# Files of a pattern on the detail page (the cover row is not listed). Context: pid, files, sort. #}
+{# Files of a pattern on the detail page. Context: pid, files, sort. #}
 <section class="panel" id="files">
   <div class="panel-head">
     <h2>Soubory <span class="muted small">({{ plural(files | length, "soubor", "soubory", "souborů") }})</span></h2>
@@ -19,6 +19,7 @@
     <li class="file-item">
       <div class="file-info">
         <a class="file-name" href="/files/{{ f.id }}/preview">{{ f.display_name }}</a>
+        {% if f.is_cover %}<span class="badge">náhled</span>{% endif %}
         <div class="small muted">
           {%- if sort == "name" %}{{ f.kind | file_kind }} · {% endif %}
           {%- if f.paper_size %}{{ f.paper_size }} · {% endif %}

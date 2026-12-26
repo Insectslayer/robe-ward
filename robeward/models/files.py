@@ -23,8 +23,7 @@ from robeward.storage import FileJournal
 
 log = logging.getLogger(__name__)
 
-KIND_ORDER = {"cover": 0, "instructions": 1, "pattern": 2, "other": 3}
-COVER_ZIP_NAME = "náhled.webp"
+KIND_ORDER = {"instructions": 0, "pattern": 1, "other": 2}
 STITCHED_LABEL = "Sešito"
 _ZIP_CHUNK = 1024 * 1024
 
@@ -98,7 +97,7 @@ def enrich(row: Mapping[str, Any]) -> dict:
 
 
 def sort_files(files: list[dict], sort: str = "kind") -> list[dict]:
-    """Sort by kind (cover, instructions, pattern, other) then name, or only by name (§5.4).
+    """Sort by kind (instructions, pattern, other) then name, or only by name (§5.4).
 
     The name is the label if set, else the original filename, in Czech alphabetical order.
     """
@@ -110,12 +109,28 @@ def sort_files(files: list[dict], sort: str = "kind") -> list[dict]:
     return sorted(files, key=lambda f: (KIND_ORDER.get(f["kind"], 9), *by_name(f)))
 
 
-def list_files(conn: sqlite3.Connection, pattern_id: int, sort: str = "kind",
-               include_cover: bool = True) -> list[dict]:
+def list_files(conn: sqlite3.Connection, pattern_id: int, sort: str = "kind") -> list[dict]:
     """The pattern's files (enriched, see ``enrich``), sorted (see ``sort_files``)."""
     rows = conn.execute("SELECT * FROM pattern_files WHERE pattern_id = ?", (pattern_id,))
-    files = [enrich(r) for r in rows if include_cover or r["kind"] != "cover"]
-    return sort_files(files, sort)
+    return sort_files([enrich(r) for r in rows], sort)
+
+
+def get_cover(conn: sqlite3.Connection, pattern_id: int) -> dict | None:
+    """The row of the file marked as the pattern's cover (§5.6), if any."""
+    row = conn.execute("SELECT * FROM pattern_files WHERE pattern_id = ? AND is_cover = 1",
+                       (pattern_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def set_cover(conn: sqlite3.Connection, pattern_id: int, file_id: int | None) -> None:
+    """Mark one of the pattern's files as its cover; ``None`` = no cover. The caller checks that
+    the file is a PDF or an image. Doesn't change the pattern's ``updated_at``."""
+    with db.transaction(conn):
+        conn.execute("UPDATE pattern_files SET is_cover = 0 WHERE pattern_id = ? AND is_cover = 1",
+                     (pattern_id,))
+        if file_id is not None:
+            conn.execute("UPDATE pattern_files SET is_cover = 1 WHERE id = ? AND pattern_id = ?",
+                         (file_id, pattern_id))
 
 
 def stored_name(file_id: int, original_name: str, file_type: FileType) -> str:
@@ -236,8 +251,9 @@ def replace_with(conn: sqlite3.Connection, config: Config, row: Mapping[str, Any
                  journal: FileJournal) -> None:
     """Put new content into an existing file (§6.6 "Nahradit soubor", §9.3 ``replace``).
 
-    Keeps id, kind and label; recalculates name, hash, size and pages; renames the stored file if
-    the extension changes; drops its thumbnails after commit. The caller checks the kind.
+    Keeps id, kind, label and the cover mark (unless the new content is a text); recalculates
+    name, hash, size and pages; renames the stored file if the extension changes; drops its
+    thumbnails after commit. The caller checks the kind.
     """
     old_stored = row["stored_path"]
     new_ext = filetypes.EXTENSIONS[content.type]
@@ -246,11 +262,13 @@ def replace_with(conn: sqlite3.Connection, config: Config, row: Mapping[str, Any
         conn.execute(
             """
             UPDATE pattern_files SET original_filename = ?, stored_path = ?, sha256 = ?,
-                size_bytes = ?, page_count = ?, page_width_mm = ?, page_height_mm = ?
+                size_bytes = ?, page_count = ?, page_width_mm = ?, page_height_mm = ?,
+                is_cover = is_cover AND ?
             WHERE id = ?
             """,
             (content.original_name, stored, content.sha256, content.size_bytes,
-             content.page_count, content.page_width_mm, content.page_height_mm, row["id"]),
+             content.page_count, content.page_width_mm, content.page_height_mm,
+             content.type in filetypes.COVER_SOURCE_TYPES, row["id"]),
         )
         journal.put_file(Path(content.path), config.library_dir / stored)
     if stored != old_stored:
@@ -262,14 +280,14 @@ def replace_content(conn: sqlite3.Connection, config: Config, file_id: int,
                     source_path: str | Path, original_name: str) -> dict:
     """Replace a file's content with ``source_path`` (validated like an upload).
 
-    Raises ``NotFound`` for a missing file, a cover or a file of a trashed pattern, and
+    Raises ``NotFound`` for a missing file or a file of a trashed pattern, and
     ``RejectedFile`` for invalid content or a type the file's kind doesn't accept. Updates the
     pattern's ``updated_at``; returns the updated row.
     """
     content = inspect_content(source_path, original_name)
     with file_transaction(conn) as journal:
         row = get_file(conn, file_id)
-        if row is None or row["kind"] == "cover" or row["pattern_deleted_at"] is not None:
+        if row is None or row["pattern_deleted_at"] is not None:
             raise NotFound(file_id)
         error = kind_error(row["kind"], original_name, content.type)
         if error:
@@ -344,20 +362,16 @@ def zip_entries(conn: sqlite3.Connection, config: Config,
         if not path.is_file():
             log.warning("file %s of pattern %s is missing on disk: %s", row["id"], pattern_id, path)
             continue
-        if row["kind"] == "cover":
-            name = COVER_ZIP_NAME
-        else:
-            original = row["original_filename"] or PurePosixPath(row["stored_path"]).name
-            name = storage.sanitize_filename(original)
-        entries.append((_unique(name, taken), path))
+        original = row["original_filename"] or PurePosixPath(row["stored_path"]).name
+        entries.append((_unique(storage.sanitize_filename(original), taken), path))
     return entries
 
 
 def iter_zip(conn: sqlite3.Connection, config: Config, pattern_id: int) -> Iterator[bytes]:
     """Chunks of a ZIP of all the pattern's files, built on the fly without a temp file.
 
-    Entries are stored uncompressed with UTF-8 names (original filenames, " (2)" on clashes,
-    the cover as ``náhled.webp``). The file list is read immediately, so the connection may be
+    Entries are stored uncompressed with UTF-8 names (original filenames, " (2)" on
+    clashes). The file list is read immediately, so the connection may be
     closed before the returned generator is consumed (e.g. by a ``StreamingResponse``).
     """
     return _generate_zip(zip_entries(conn, config, pattern_id))

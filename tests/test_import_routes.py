@@ -2,7 +2,6 @@
 
 import shutil
 
-from robeward import covers
 from tests import pdfs
 from tests.helpers import create_pattern
 
@@ -87,15 +86,15 @@ def test_full_flow_upload_switch_commit(client):
     assert ella["name"] == "Ella šaty" and ella["status"] == "ready"
     assert ella["cover"] == "Ella/cover.jpg" and ella["tags"]["audience"] == ["Ženy"]
     assert kalle["name"] == "Kalle" and len(kalle["files"]) == 2
-    # Commit Ella with cover.jpg as "jen náhled".
+    # The cover is one of the imported files: an unticked file can't be the cover.
     state["files"] = {"Ella/cover.jpg": {"import": False}}
     ella = rows(propose(client, files, state))["Ella"]
-    assert ella["cover_only"] is True and len(ella["commit"]["files"]) == 2
+    assert ella["cover"] == "Ella/navod.pdf" and len(ella["commit"]["files"]) == 2
     resp = client.post("/import", json=ella["commit"])
     assert resp.status_code == 200, resp.text
     result = resp.json()
     assert result["status"] == "imported" and result["url"] == f"/patterns/{result['pattern_id']}"
-    assert result["key"] == "Ella" and result["warning"] is None
+    assert result["key"] == "Ella"
     # A retried commit doesn't create a second pattern.
     again = client.post("/import", json=ella["commit"]).json()
     assert again["status"] == "already_imported" and again["pattern_id"] == result["pattern_id"]
@@ -145,20 +144,6 @@ def test_rejected_and_duplicate_files(client, conn, config):
     assert kopie["duplicates"][0]["pattern_name"] == "Stará"
     assert vadny["error"] and not vadny["import"]
     assert row["status"] == "excluded"
-
-
-def test_cover_failure_warning(client, monkeypatch):
-    resp = upload(client, pdfs.a4_pdf(), "a.pdf", "a.pdf")
-    staged_id = resp.json()["files"][0]["id"]
-
-    def broken(path, file_type, name=None):
-        raise covers.CoverError(name or "x")
-
-    monkeypatch.setattr(covers, "make_cover", broken)
-    resp = client.post("/import", json={"name": "A", "files": [{"staged_id": staged_id}],
-                                        "cover": {"staged_id": staged_id}})
-    assert resp.status_code == 200
-    assert resp.json()["status"] == "imported" and resp.json()["warning"]
 
 
 def test_bad_request_bodies(client):

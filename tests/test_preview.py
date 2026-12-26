@@ -48,13 +48,6 @@ def test_image_preview(client, conn, config):
     assert "data-pdf-viewer" not in html
 
 
-def test_cover_preview(client, conn, config):
-    pid = create_pattern(conn, config, "Ella", cover="c.png", extra={"c.png": pdfs.png_bytes()})
-    row = only_file(conn, pid, "cover")
-    html = client.get(f"/files/{row['id']}/preview").text
-    assert "Náhled" in html and "data-image-preview" in html
-
-
 def test_text_preview_escapes(client, conn, config):
     text = "Střih <b>tučně</b> & <script>alert(1)</script>\n  odsazeno\n"
     pid = create_pattern(conn, config, "Ella", files={"poznámky.txt": text.encode()})

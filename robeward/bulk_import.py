@@ -6,11 +6,10 @@ Shared by the web page (``POST /import/proposal`` and ``POST /import``) and the 
 Committing one row:
 
 - the row is ``{"name", "tags": {kind: [names]}, "files": [{"staged_id", "kind"}],
-  "cover": {"staged_id"} | None}`` (``importer.Row.commit_spec``);
+  "cover": {"staged_id"} | None}`` (``importer.Row.commit_spec``); the cover is one of the files;
 - tags are given by name and resolved with ``tags.find_or_create`` (names and built-in slugs,
   unknown names are created);
-- the pattern is saved atomically by ``patterns.create(..., cover_optional=True)``; a cover that
-  can't be generated is not fatal (``warning``);
+- the pattern is saved atomically by ``patterns.create``;
 - each saved staged file gets an import marker (``staging.mark_imported``), so committing the
   same row again answers "already imported as pattern X" instead of creating a duplicate.
 """
@@ -34,7 +33,6 @@ MISSING_UPLOADS = "missing_uploads"
 INVALID = "invalid"
 
 MSG_NO_FILES = "Řádek neobsahuje žádný soubor k importu."
-MSG_COVER_FAILED = "Náhled se nepodařilo vytvořit, střih je importován bez náhledu."
 MSG_MISSING = ("Některé nahrané soubory už na serveru nejsou (např. po restartu), "
                "je třeba je nahrát znovu.")
 
@@ -50,7 +48,6 @@ class CommitResult:
     pattern_name: str | None = None
     errors: dict[str, str] = field(default_factory=dict)  # field → Czech message (INVALID)
     missing: list[str] = field(default_factory=list)  # staged ids (MISSING_UPLOADS)
-    warning: str | None = None
     message: str | None = None
 
     @property
@@ -65,7 +62,6 @@ class CommitResult:
             "url": f"/patterns/{self.pattern_id}" if self.pattern_id else None,
             "errors": self.errors,
             "missing": self.missing,
-            "warning": self.warning,
             "message": self.message,
         }
 
@@ -125,8 +121,7 @@ def already_imported(conn: sqlite3.Connection, config: Config,
 def commit_row(conn: sqlite3.Connection, config: Config, spec: Mapping[str, Any]) -> CommitResult:
     """Import one row as a new pattern (see the module docstring)."""
     name, tags, files, cover_id = _parse_spec(spec)
-    staged_ids = list(dict.fromkeys([*(f["staged_id"] for f in files),
-                                     *([cover_id] if cover_id else [])]))
+    staged_ids = list(dict.fromkeys(f["staged_id"] for f in files))
     with _commit_lock:
         existing = already_imported(conn, config, staged_ids)
         if existing is not None:
@@ -141,18 +136,15 @@ def commit_row(conn: sqlite3.Connection, config: Config, spec: Mapping[str, Any]
             staging.require_staged(config, staged_ids)
             data = patterns_model.PatternInput(name=name, tag_ids=resolve_tags(conn, tags))
             pattern_id = patterns_model.create(
-                conn, config, data, files, {"staged_id": cover_id} if cover_id else None,
-                cover_optional=True)
+                conn, config, data, files, {"staged_id": cover_id} if cover_id else None)
         except staging.MissingUploads as exc:
             return CommitResult(MISSING_UPLOADS, missing=exc.staged_ids, message=MSG_MISSING)
         except ValidationError as exc:
             return CommitResult(INVALID, errors=exc.errors)
         for staged_id in staged_ids:
             staging.mark_imported(config, staged_id, pattern_id)
-    detail = patterns_model.detail(conn, pattern_id)
-    warning = MSG_COVER_FAILED if cover_id and detail and detail["cover"] is None else None
-    return CommitResult(IMPORTED, pattern_id, detail["pattern"]["name"] if detail else name,
-                        warning=warning)
+    row = patterns_model.get(conn, pattern_id)
+    return CommitResult(IMPORTED, pattern_id, row["name"] if row else name)
 
 
 # --- loading uploads into the tree --------------------------------------------------------------

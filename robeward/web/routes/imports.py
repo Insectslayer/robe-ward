@@ -78,8 +78,8 @@ def commit(
     """Commit one row: ``{"key", "name", "tags": {kind: [names]}, "files": [{"staged_id",
     "kind"}], "cover": {"staged_id"} | null}`` (the row's ``commit`` from the proposal).
 
-    200 ``imported`` / ``already_imported`` with ``pattern_id`` and ``url`` (and maybe a
-    ``warning``), 409 ``missing_uploads`` with the ``missing`` staged ids, 422 ``invalid``
+    200 ``imported`` / ``already_imported`` with ``pattern_id`` and ``url``,
+    409 ``missing_uploads`` with the ``missing`` staged ids, 422 ``invalid``
     with field ``errors``.
     """
     result = bulk_import.commit_row(conn, config, body)

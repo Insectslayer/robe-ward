@@ -68,9 +68,9 @@ def trash_page(request: Request, conn: DbConn, config: AppConfig):
         """
         SELECT p.id, p.name, p.deleted_at,
                (SELECT count(*) FROM pattern_files f
-                WHERE f.pattern_id = p.id AND f.kind != 'cover') AS file_count,
+                WHERE f.pattern_id = p.id) AS file_count,
                EXISTS (SELECT 1 FROM pattern_files f
-                       WHERE f.pattern_id = p.id AND f.kind = 'cover') AS has_cover
+                       WHERE f.pattern_id = p.id AND f.is_cover = 1) AS has_cover
         FROM patterns p WHERE p.deleted_at IS NOT NULL
         ORDER BY p.deleted_at DESC, p.id DESC
         """

@@ -1,7 +1,8 @@
 """Page thumbnails, rendered lazily into ``cache/thumbs/<file_id>/p<page>-<width>.webp``.
 
-PDFs are rendered with ``pdf.render_page`` (pixel count capped for A0 pages); images (including
-covers) have only page 1. Text files have no thumbnails. The cache is safe to delete.
+PDFs are rendered with ``pdf.render_page`` (pixel count capped for A0 pages); images have only
+page 1. Text files have no thumbnails. The cover is page 1 of the file marked as the cover (SPEC
+§5.6). The cache is safe to delete.
 """
 
 import io
@@ -56,19 +57,27 @@ def thumbnail_path(config: Config, file_row: Mapping[str, Any], page: int = 1,
     source = config.library_dir / file_row["stored_path"]
     if not storage.is_within(source, config.library_dir) or not source.is_file():
         return None
+    data = render(source, file_type, page, width)
+    if data is None:
+        return None
+    storage.atomic_write_bytes(data, target)
+    return target
+
+
+def render(source: Path, file_type: str, page: int, width: int) -> bytes | None:
+    """WebP bytes of ``page`` (1-based) of a PDF or image, or ``None`` if it can't be rendered."""
     try:
         image = (pdf.render_page(source, page - 1, width, THUMB_MAX_PIXELS)
                  if file_type == filetypes.FileType.PDF else _load_image(source))
+        image.thumbnail((width, width * MAX_ASPECT))
+        buf = io.BytesIO()
+        image.save(buf, "WEBP", quality=WEBP_QUALITY)
     except IndexError:
         return None
-    except (RejectedFile, OSError, ValueError) as exc:
-        log.warning("cannot render thumbnail of file %s page %s: %s", file_row["id"], page, exc)
+    except (RejectedFile, OSError, ValueError, Image.DecompressionBombError) as exc:
+        log.warning("cannot render page %s of %s: %s", page, source.name, exc)
         return None
-    image.thumbnail((width, width * MAX_ASPECT))
-    buf = io.BytesIO()
-    image.save(buf, "WEBP", quality=WEBP_QUALITY)
-    storage.atomic_write_bytes(buf.getvalue(), target)
-    return target
+    return buf.getvalue()
 
 
 def _load_image(path: Path) -> Image.Image:

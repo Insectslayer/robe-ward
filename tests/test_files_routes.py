@@ -80,14 +80,12 @@ def test_raw_text_charset(client, conn, config):
     assert legacy.text.startswith("# Šití")
 
 
-def test_raw_image_and_cover(client, conn, config):
-    pid = create_pattern(conn, config, "Ella", files={"foto.png": pdfs.png_bytes()},
-                         cover="foto.png")
-    res = client.get(f"/files/{file_id(conn, pid, kind='other', name='foto.png')}/raw")
+def test_raw_image(client, conn, config):
+    pid = create_pattern(conn, config, "Ella", files={"foto č.png": pdfs.png_bytes()},
+                         cover="foto č.png")
+    res = client.get(f"/files/{file_id(conn, pid)}/raw?download=1")
     assert res.headers["content-type"] == "image/png"
-    res = client.get(f"/files/{file_id(conn, pid, kind='cover')}/raw?download=1")
-    assert res.headers["content-type"] == "image/webp"
-    assert "filename*=UTF-8''n%C3%A1hled.webp" in res.headers["content-disposition"]
+    assert "filename*=UTF-8''foto%20%C4%8D.png" in res.headers["content-disposition"]
 
 
 def test_raw_not_found(client, conn, config):
@@ -157,8 +155,8 @@ def test_image_and_text_thumbnails(client, conn, config):
 
 def test_cover(client, conn, config):
     pid = create_pattern(conn, config, "Ella", cover="c.jpg",
-                         extra={"c.jpg": pdfs.jpeg_bytes((900, 1200))})
-    sha = files_model.get_file(conn, file_id(conn, pid, kind="cover"))["sha256"]
+                         files={"c.jpg": pdfs.jpeg_bytes((900, 1200)), "a.pdf": pdfs.a4_pdf()})
+    sha = files_model.get_cover(conn, pid)["sha256"]
 
     full = client.get(f"/patterns/{pid}/cover.webp")
     assert full.status_code == 200
@@ -184,8 +182,18 @@ def test_cover_placeholder(client, conn, config):
     assert client.get("/patterns/999/cover.webp").status_code == 404
 
 
+def test_cover_from_a_pdf_and_from_an_unreadable_file(client, conn, config):
+    pid = create_pattern(conn, config, "Ella", cover="a.pdf", files={"a.pdf": pdfs.a4_pdf()})
+    res = client.get(f"/patterns/{pid}/cover.webp?w=320", follow_redirects=False)
+    assert res.status_code == 200 and webp_size(res.content)[0] == 320
+    row = files_model.get_cover(conn, pid)
+    files_model.file_abspath(config, row).write_bytes(b"broken")
+    res = client.get(f"/patterns/{pid}/cover.webp?w=640", follow_redirects=False)
+    assert res.status_code == 302  # the placeholder
+
+
 def test_cover_of_trashed_pattern(client, conn, config):
-    pid = create_pattern(conn, config, "Ella", cover="c.png", extra={"c.png": pdfs.png_bytes()})
+    pid = create_pattern(conn, config, "Ella", cover="c.png", files={"c.png": pdfs.png_bytes()})
     patterns.trash(conn, pid)
     res = client.get(f"/patterns/{pid}/cover.webp?w=160", follow_redirects=False)
     assert res.status_code == 200
