@@ -422,8 +422,9 @@ In the Czech UI the cover is called **náhled**.
 - **Layout:** two columns. Left: cover, sizing (sizes per system), materials (fabric chips, fabric
   notes, hardware) and dates. Right: the header, files, notes. On phones a small cover sits beside
   the header, followed by files, notes, then sizing and materials.
-- Header: name, favorite star, made badge, one row of garment type, audience and general tag chips,
-  the size summary, and **Edit**, **Stáhnout vše**, **Delete** buttons.
+- Header: name, favorite and made badges, one row of garment type, audience and general tag chips and
+  the size summary. A **⋮** menu in its corner holds the actions: **Edit**, add to / remove from
+  favorites, **Stáhnout vše** and **Delete**.
 - **Quick notes:** the notes panel has an edit button that swaps it for the rich-text editor in
   place (htmx), so a note can be added while sewing without opening Edit. Saving uses the same
   `updated_at` check as Edit (§6.6); on a conflict the typed text stays in the editor with a

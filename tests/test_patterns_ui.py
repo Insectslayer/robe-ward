@@ -324,7 +324,7 @@ def test_detail_page(client, conn, config):
     assert "EU 36–40, S–M" in text
     assert "2,4 m při šířce 140 cm" in text and "skrytý zip 40 cm" in text
     assert f"/patterns/{pid}/cover.webp?w=640" in text
-    assert f'action="/patterns/{pid}/favorite"' in text
+    assert f'action="/patterns/{pid}/favorite"' in text and "★ Oblíbený" not in text
     assert f'href="/patterns/{pid}/edit"' in text
     assert f'href="/patterns/{pid}/files.zip"' in text
     assert f'action="/patterns/{pid}/delete"' in text
@@ -341,6 +341,15 @@ def test_detail_page(client, conn, config):
     assert f'/files/{cover["id"]}/raw' not in text  # the cover isn't in the files list
     assert "3\xa0soubory" in text
     assert client.get("/patterns/999", headers=HTML).status_code == 404
+
+
+def test_detail_favorite_from_the_menu(client, conn, config):
+    pid = sample_pattern(conn, config)
+    url = f"/patterns/{pid}"
+    assert "Přidat do oblíbených" in client.get(url, headers=HTML).text
+    page = client.post(f"{url}/favorite", headers=HTML)  # plain form: redirected back
+    assert page.url.path == url
+    assert "★ Oblíbený" in page.text and "Odebrat z oblíbených" in page.text
 
 
 def test_detail_files_sort(client, conn, config):

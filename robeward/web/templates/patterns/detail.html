@@ -30,20 +30,33 @@
     <header class="detail-head">
       <div class="title-row">
         <h1>{{ pattern.name }}</h1>
-        {% if not in_trash %}{% with is_favorite = pattern.is_favorite %}{% include "partials/favorite_button.html" %}{% endwith %}{% endif %}
+        {% if pattern.is_favorite %}<span class="badge favorite">★ Oblíbený</span>{% endif %}
         {% if pattern.is_made %}<span class="badge made">✓ Ušito</span>{% endif %}
       </div>
+      {% if not in_trash or files or cover %}
+      {# A plain <details>, so it works without JS; app.js closes it on Escape or a click elsewhere. #}
+      <details class="menu">
+        <summary aria-label="Akce se střihem" title="Akce se střihem">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="4" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="10" cy="16" r="1.7"/></svg>
+        </summary>
+        <ul>
+          {% if not in_trash %}
+          <li><a href="/patterns/{{ pid }}/edit">Upravit</a></li>
+          <li><form method="post" action="/patterns/{{ pid }}/favorite">
+            <button type="submit">{{ "Odebrat z oblíbených" if pattern.is_favorite else "Přidat do oblíbených" }}</button>
+          </form></li>
+          {% endif %}
+          {% if files or cover %}<li><a href="/patterns/{{ pid }}/files.zip" title="Všechny soubory střihu v jednom archivu ZIP" download>Stáhnout vše</a></li>{% endif %}
+          {% if not in_trash %}
+          <li class="menu-danger"><form method="post" action="/patterns/{{ pid }}/delete">
+            <button type="submit" title="Přesune střih do koše, odkud jde obnovit">Smazat</button>
+          </form></li>
+          {% endif %}
+        </ul>
+      </details>
+      {% endif %}
       {{ chip_list(tags.garment_type + tags.audience + tags.general) }}
       {% if size_summary %}<p>Velikosti <strong>{{ size_summary }}</strong></p>{% endif %}
-      <div class="toolbar detail-actions">
-        {% if not in_trash %}<a class="button primary" href="/patterns/{{ pid }}/edit">Upravit</a>{% endif %}
-        {% if files or cover %}<a class="button" href="/patterns/{{ pid }}/files.zip" title="Všechny soubory střihu v jednom archivu ZIP" download>Stáhnout vše</a>{% endif %}
-        {% if not in_trash %}
-        <form method="post" action="/patterns/{{ pid }}/delete" class="right">
-          <button type="submit" class="danger" title="Přesune střih do koše, odkud jde obnovit">Smazat</button>
-        </form>
-        {% endif %}
-      </div>
     </header>
 
     {% include "patterns/_files_list.html" %}
