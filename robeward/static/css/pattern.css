@@ -15,7 +15,7 @@
 
 /* --- detail ----------------------------------------------------------------------------------- */
 .main--detail { max-width: 1240px; }
-.detail { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 2rem; align-items: start; }
+.detail { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 2rem; align-items: start; }
 .detail-main { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 1.4rem; min-width: 0; }
 .detail-side { grid-column: 1; grid-row: 1; }
 .detail-head { position: relative; min-width: 0; }
@@ -29,12 +29,18 @@
 .detail-cover::after { content: ""; position: absolute; inset: 0; border: 1px solid rgba(31, 36, 48, .1); border-radius: inherit; }
 .detail-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-.detail-info section { padding: 1.1rem 0; border-bottom: 1px solid var(--line); }
-.detail-info h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
-.detail-info h3 { margin: .8rem 0 .3rem; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.detail-info section { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.detail-info h2 { margin: 0 0 .35rem; font-size: 1rem; }
+.detail-info h3 { margin: .5rem 0 .1rem; font-size: .85rem; font-weight: 600; color: var(--muted); }
 .detail-info h2 + h3 { margin-top: 0; }
 .detail-info p { margin: 0; }
-.detail-info > p { padding-top: 1rem; }
+.detail-info > p { padding-top: .75rem; }
+/* A label and its chips on one line; the labels of a section share a column. */
+.chip-rows { display: grid; grid-template-columns: fit-content(6.5rem) minmax(0, 1fr); gap: .35rem .6rem; margin: 0; }
+.chip-rows dt { font-size: .85rem; line-height: 1.5rem; color: var(--muted); overflow-wrap: anywhere; }
+.chip-rows dd { margin: 0; }
+.chip-rows .chips { gap: .25rem; }
+.chip-rows .chip { padding: .05rem .4rem; white-space: normal; }
 
 .sort-toggle { color: var(--muted); }
 .sort-toggle a { padding: .2rem .5rem; border-radius: var(--radius-small); }
@@ -53,7 +59,7 @@
 .detail .markdown:not(.editor-surface) { max-width: 46rem; overflow-wrap: anywhere; }
 
 @media (max-width: 1000px) {
-  .detail { grid-template-columns: 230px minmax(0, 1fr); gap: 1.5rem; }
+  .detail { grid-template-columns: 210px minmax(0, 1fr); gap: 1.5rem; }
   .file-info { flex-basis: 100%; }  /* buttons below the name in every row */
 }
 /* Phones: a small cover beside the title, then files and notes, then sizes and materials. */

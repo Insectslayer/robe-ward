@@ -420,7 +420,8 @@ In the Czech UI the cover is called **náhled**.
 ### 6.2 Pattern detail
 
 - **Layout:** two columns. Left: cover, garment type, audience and general tags, sizing (sizes per
-  system), materials (fabric chips, fabric notes, hardware) and dates. Right: the header, files, notes. On phones a small cover sits beside
+  system), materials (fabric chips, fabric notes, hardware) and dates; chips are on the same line as
+  their label. Right: the header, files, notes. On phones a small cover sits beside
   the header, followed by files, notes, then the rest of the left column.
 - Header: name, favorite and made badges. A **⋮** menu in its corner holds the actions: **Edit**, add to / remove from
   favorites, **Stáhnout vše** and **Delete**.

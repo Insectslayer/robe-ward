@@ -68,29 +68,34 @@
     <div class="detail-info">
       <section>
         <h2>Zařazení</h2>
-        {% for label, items in [("Typ oděvu", tags.garment_type), ("Pro koho", tags.audience), ("Štítky", tags.general)] if items %}
-        <h3>{{ label }}</h3>
-        {{ chip_list(items) }}
+        {% if tags.garment_type or tags.audience or tags.general %}
+        <dl class="chip-rows">
+          {% for label, items in [("Typ oděvu", tags.garment_type), ("Pro koho", tags.audience), ("Štítky", tags.general)] if items %}
+          <dt>{{ label }}</dt><dd>{{ chip_list(items) }}</dd>
+          {% endfor %}
+        </dl>
         {% else %}
         <p class="muted">Nevyplněno.</p>
-        {% endfor %}
+        {% endif %}
       </section>
 
       <section>
         <h2>Velikosti</h2>
-        {% for group in sizes %}
-        <h3>{{ group.kind }}</h3>
-        <div class="chips">{% for s in group.sizes %}{{ chip(s.label, s.color) }}{% endfor %}</div>
+        {% if sizes %}
+        <dl class="chip-rows">
+          {% for group in sizes %}
+          <dt>{{ group.kind }}</dt><dd><div class="chips">{% for s in group.sizes %}{{ chip(s.label, s.color) }}{% endfor %}</div></dd>
+          {% endfor %}
+        </dl>
         {% else %}
         <p class="muted">Nevyplněno.</p>
-        {% endfor %}
+        {% endif %}
       </section>
 
       <section>
         <h2>Materiály</h2>
         {% if tags.fabric %}
-        <h3>Doporučené látky</h3>
-        {{ chip_list(tags.fabric) }}
+        <dl class="chip-rows"><dt>Látky</dt><dd>{{ chip_list(tags.fabric) }}</dd></dl>
         {% endif %}
         {% if pattern.fabric_notes %}
         <h3>Spotřeba a poznámky</h3>
