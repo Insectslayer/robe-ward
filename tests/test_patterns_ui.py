@@ -321,7 +321,7 @@ def test_detail_page(client, conn, config):
     assert "<h1>Ella</h1>" in text
     assert '<span class="chip color--blue">Šaty</span>' in text
     assert "Ženy" in text and "Úplet" in text
-    assert "EU 36–40, S–M" in text
+    assert "<h3>EU</h3>" in text and "<h3>Mezinárodní</h3>" in text  # sizes only in the side column
     assert "2,4 m při šířce 140 cm" in text and "skrytý zip 40 cm" in text
     assert f"/patterns/{pid}/cover.webp?w=640" in text
     assert f'action="/patterns/{pid}/favorite"' in text and "★ Oblíbený" not in text

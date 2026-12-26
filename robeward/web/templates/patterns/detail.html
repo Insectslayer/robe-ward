@@ -55,8 +55,6 @@
         </ul>
       </details>
       {% endif %}
-      {{ chip_list(tags.garment_type + tags.audience + tags.general) }}
-      {% if size_summary %}<p>Velikosti <strong>{{ size_summary }}</strong></p>{% endif %}
     </header>
 
     {% include "patterns/_files_list.html" %}
@@ -68,6 +66,16 @@
       <img src="/patterns/{{ pid }}/cover.webp?w=640" alt="{% if cover %}Náhled střihu{% else %}Bez náhledu{% endif %}">
     </a>
     <div class="detail-info">
+      <section>
+        <h2>Zařazení</h2>
+        {% for label, items in [("Typ oděvu", tags.garment_type), ("Pro koho", tags.audience), ("Štítky", tags.general)] if items %}
+        <h3>{{ label }}</h3>
+        {{ chip_list(items) }}
+        {% else %}
+        <p class="muted">Nevyplněno.</p>
+        {% endfor %}
+      </section>
+
       <section>
         <h2>Velikosti</h2>
         {% for group in sizes %}
@@ -82,7 +90,7 @@
         <h2>Materiály</h2>
         {% if tags.fabric %}
         <h3>Doporučené látky</h3>
-        <div class="chips">{% for t in tags.fabric %}{{ chip(t.name, t.color) }}{% endfor %}</div>
+        {{ chip_list(tags.fabric) }}
         {% endif %}
         {% if pattern.fabric_notes %}
         <h3>Spotřeba a poznámky</h3>

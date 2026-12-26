@@ -6,10 +6,9 @@
 {%- endmacro %}
 
 {# Chips of a list of tags (dicts with name, color); nothing when empty. #}
-{% macro chip_list(items, label=None) %}
+{% macro chip_list(items) %}
 {% if items %}
 <div class="chips">
-  {% if label %}<span class="chips-label">{{ label }}:</span>{% endif %}
   {% for t in items %}{{ chip(t.name, t.color) }}{% endfor %}
 </div>
 {% endif %}
