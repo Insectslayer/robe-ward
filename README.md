@@ -14,8 +14,11 @@ Requires Python 3.14 or newer (developed on 3.15).
 ```sh
 python3.15 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
-.venv/bin/robeward serve            # opens http://localhost:8765/
+.venv/bin/robeward serve            # opens http://localhost/
 ```
+
+The default port is 80. On Linux, a normal user may not open ports below 1024: use
+`serve --port 8765` (then open http://localhost:8765/) or set `port = 8765` in `config.toml`.
 
 Data lives in the platform data directory (e.g. `~/.local/share/robeward`); override it with
 `ROBEWARD_DATA_DIR` or `data_dir` in `config.toml` (see `docs/SPEC.md` §4.2).
@@ -24,7 +27,7 @@ Data lives in the platform data directory (e.g. `~/.local/share/robeward`); over
 
 ```sh
 ROBEWARD_DATA_DIR=$PWD/dev-data .venv/bin/python scripts/demo_data.py --import-tree dev-data/import-demo
-ROBEWARD_DATA_DIR=$PWD/dev-data .venv/bin/robeward serve --no-browser
+ROBEWARD_DATA_DIR=$PWD/dev-data .venv/bin/robeward serve --no-browser --port 8765
 ```
 
 This creates 16 demo patterns (generated PDFs, covers, tags, sizes; one in the trash) and a

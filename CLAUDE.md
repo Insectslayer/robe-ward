@@ -8,8 +8,8 @@ diagram in draw.io too: edit the file in place (never regenerate it) and check i
 
 - Python 3.15, virtualenv in `.venv` (no uv). Install: `.venv/bin/pip install -e ".[dev]"`.
 - Tests: `.venv/bin/pytest -q`. Lint: `.venv/bin/ruff check robeward tests` (must be clean).
-- Run: `ROBEWARD_DATA_DIR=$PWD/dev-data .venv/bin/robeward serve --no-browser`
-  (`dev-data/` is git-ignored).
+- Run: `ROBEWARD_DATA_DIR=$PWD/dev-data .venv/bin/robeward serve --no-browser --port 8765`
+  (`dev-data/` is git-ignored; the default port 80 needs extra rights on Linux).
 - Commit to `master`, small focused commits; never push. End commit messages with
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 

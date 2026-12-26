@@ -51,7 +51,8 @@ def serve(config: Config, args: argparse.Namespace) -> int:
     setup_logging(config, args.verbose)
     app = create_app(config)
     url_host = "localhost" if config.host in ("127.0.0.1", "0.0.0.0", "::") else config.host
-    url = f"http://{url_host}:{config.port}/"
+    url_port = "" if config.port == 80 else f":{config.port}"
+    url = f"http://{url_host}{url_port}/"
     logging.getLogger(__name__).info("Robe Ward %s at %s (data: %s)", __version__, url,
                                      config.data_path)
     if config.open_browser and not args.no_browser:

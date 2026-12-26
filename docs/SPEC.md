@@ -129,7 +129,7 @@ Defaults come from `platformdirs`; all paths are overridable in the config.
 
 ```toml
 host = "127.0.0.1"
-port = 8765
+port = 80                # Linux: ports below 1024 need extra rights; use e.g. 8765 there
 data_dir = ""            # empty = platform default
 open_browser = true      # open the UI on `serve`
 trash_retention_days = 0 # 0 = never auto-purge
@@ -720,7 +720,7 @@ referenced sections.
 ### 7.1 First start
 
 1. Install and run `robeward serve`; the browser opens the empty library (§2).
-2. For the tablet: set `host = "0.0.0.0"` and open `http://<computer>:8765` there (§2, §4.2).
+2. For the tablet: set `host = "0.0.0.0"` and open `http://<computer>` there (§2, §4.2).
 3. The empty library offers **Add pattern** and bulk import.
 
 ### 7.2 Moving an existing collection in

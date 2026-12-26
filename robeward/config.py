@@ -17,7 +17,7 @@ class ConfigError(Exception):
 @dataclass
 class Config:
     host: str = "127.0.0.1"
-    port: int = 8765
+    port: int = 80
     data_dir: str = ""
     open_browser: bool = True
     trash_retention_days: int = 0
