@@ -4,179 +4,172 @@
 {% block head %}
 <link rel="stylesheet" href="/static/css/import.css?v={{ version }}">
 {% endblock %}
+
+{# Tags of one kind: chips with remove buttons and an input that suggests existing tags. #}
+{% macro tag_box(kind, names, add, picked, remove, locked="false") %}
+<label class="tag-box">
+  <span class="tag-box-label">{{ kind|tag_kind }}</span>
+  <span class="tag-box-field">
+    <template x-for="name in {{ names }}" :key="name">
+      <span class="chip" :class="tagColor('{{ kind }}', name)"><span x-text="name"></span><button type="button" :aria-label="'Odebrat ' + name" title="Odebrat" :disabled="{{ locked }}" @click.prevent="{{ remove }}">×</button></span>
+    </template>
+    <input type="text" list="dl-{{ kind }}" placeholder="přidat…" aria-label="{{ kind|tag_kind }} – přidat" :disabled="{{ locked }}" @input="{{ picked }}" @change="{{ add }}" @keydown.enter.prevent="{{ add }}">
+  </span>
+</label>
+{% endmacro %}
+
 {% block content %}
-<div class="bulk-import" x-data="bulkImport" data-kind-labels="{{ kind_labels|tojson|forceescape }}">
+<div class="bulk-import" x-data="bulkImport" data-kind-labels="{{ kind_labels|tojson|forceescape }}" data-tag-colors="{{ tag_colors|tojson|forceescape }}"
+     @dragover.prevent="dragOver" @dragleave="dragLeave" @drop.prevent="drop">
   <div class="page-head">
     <h1>Hromadný import</h1>
-    <span class="muted small">Mnoho střihů najednou, např. při stěhování sbírky. Jeden střih z více souborů přidáte přes <a href="/patterns/new">Přidat střih</a>.</span>
+    <span class="muted">Mnoho střihů najednou. Jeden střih z více souborů přidáte přes <a href="/patterns/new">Přidat střih</a>.</span>
   </div>
 
-  {# --- picking ------------------------------------------------------------------------ #}
-  <section class="dropzone" :class="dropzoneClass()" @dragover.prevent="dragOver" @dragleave="dragLeave" @drop.prevent="drop">
-    <p>Přetáhněte sem složky, archivy (ZIP, TAR) nebo soubory</p>
-    <p class="toolbar import-pickers">
-      <label class="button">Vybrat soubory…
-        <input type="file" multiple class="import-file-input" data-pick="files" @change="pick">
-      </label>
-      <label class="button">Vybrat složku…
-        <input type="file" multiple webkitdirectory class="import-file-input" data-pick="folder" @change="pick">
-      </label>
-    </p>
-    <p class="wf-note">Každá vybraná složka je kořen a začíná jako <em>Rozdělit podle složek</em>. Soubory se nahrávají na pozadí, mezitím můžete řádky kontrolovat.</p>
-  </section>
-
-  <p class="status-err" x-show="message" x-text="message"></p>
-
-  <template x-if="hasPicked()">
-  <div>
-    {# --- defaults ---------------------------------------------------------------------- #}
-    <details class="panel import-defaults" open>
-      <summary><strong>Výchozí hodnoty pro všechny řádky</strong></summary>
-      <p class="wf-note">Přidají se ke každému řádku; v řádku je můžete odebrat.</p>
-      <div class="tag-grid">
-        {% for kind in tag_kinds %}
-        <div class="tag-field">
-          <span class="small muted">{{ kind|tag_kind }}</span>
-          <span class="chips">
-            <template x-for="name in state.defaults.{{ kind }}" :key="name">
-              <span class="chip"><span x-text="name"></span><button type="button" class="link" title="Odebrat" @click="removeDefault('{{ kind }}', name)">×</button></span>
-            </template>
-            <input type="text" class="tag-input" list="dl-{{ kind }}" placeholder="přidat…" aria-label="{{ kind|tag_kind }} – přidat" @input="pickedDefault('{{ kind }}', $event)" @change="addDefault('{{ kind }}', $event)" @keydown.enter.prevent="addDefault('{{ kind }}', $event)">
-          </span>
+  <div class="import-cols" :class="hasPicked() ? 'has-items' : ''">
+    <div class="import-side">
+      {# --- picking -------------------------------------------------------------------- #}
+      <section class="dropzone" :class="dropzoneClass()">
+        <p><strong>Přetáhněte sem složky, archivy ZIP/TAR nebo soubory</strong></p>
+        <div class="import-pickers">
+          <label class="button">Vybrat složku…<input type="file" multiple webkitdirectory class="visually-hidden" data-pick="folder" @change="pick"></label>
+          <label class="button">Vybrat soubory…<input type="file" multiple class="visually-hidden" data-pick="files" @change="pick"></label>
         </div>
-        {% endfor %}
-      </div>
-    </details>
+        <p class="small" x-show="!hasPicked()">Z každé složky se střihem se stane jeden střih, který si před uložením zkontrolujete. Nic se neuloží, dokud nedáte Importovat.</p>
+      </section>
 
-    {# --- toolbar ----------------------------------------------------------------------- #}
-    <div class="toolbar import-toolbar">
-      <strong x-text="summaryText()"></strong>
-      <span class="muted small" x-text="uploadText()"></span>
-      <span class="right"></span>
-      <label class="small"><input type="checkbox" :checked="onlyFailed" @change="toggleOnlyFailed"> jen chybné</label>
-      <button type="button" @click="mergeSelected" :disabled="selectedCount() < 2" x-text="mergeLabel()"></button>
-      <button type="button" @click="retryAll" x-show="hasRetryable()">Zkusit znovu vše</button>
-      <button type="button" class="primary" @click="commitAll" :disabled="!canCommitAll()">Importovat vše</button>
-    </div>
-    <p class="wf-note">Řádky se ukládají jednotlivě. Řádek lze importovat, až jsou nahrané všechny jeho zaškrtnuté soubory; „Importovat vše“ počká i na ty, které se ještě nahrávají.</p>
-
-    {# --- review table ------------------------------------------------------------------ #}
-    <div class="import-tree">
-      <template x-for="item in items" :key="item.id">
-        <div :class="itemClass(item)" x-show="itemVisible(item)">
-
-          <template x-if="item.type === 'node'">
-            <div class="tree-head">
-              <strong x-text="nodeTitle(item)"></strong>
-              <span class="mode-switch" role="group" aria-label="Seskupení">
-                <button type="button" class="small" :class="modeClass(item, 'single')" :aria-pressed="item.mode === 'single'" @click="setMode(item, 'single')">Jeden střih</button>
-                <button type="button" class="small" :class="modeClass(item, 'split')" :aria-pressed="item.mode === 'split'" @click="setMode(item, 'split')">Rozdělit podle složek</button>
-              </span>
-              <span class="muted small" x-text="modeNote(item)"></span>
-            </div>
-          </template>
-
-          <template x-if="item.type === 'row'">
-            <div :class="rowClass(item)">
-              <div class="row-head">
-                <input type="checkbox" title="Vybrat ke sloučení" aria-label="Vybrat ke sloučení" :checked="isSelected(item)" :disabled="isLocked(item)" @change="toggleSelected(item)">
-                <input type="text" class="row-name" :class="fieldClass(item, 'name')" :value="item.name" :disabled="isLocked(item)" aria-label="Název střihu" @input="setName(item, $event)">
-                <span :class="statusClass(item)" x-text="statusText(item)"></span>
-                <progress class="row-progress" max="100" :value="rowProgress(item)" x-show="showProgress(item)"></progress>
-                <span class="right"></span>
-                <template x-if="item.switch">
-                  <span class="mode-switch" role="group" aria-label="Seskupení">
-                    <button type="button" class="small" :class="modeClass(item.switch, 'single')" :disabled="!canSwitch(item)" @click="setMode(item.switch, 'single')">Jeden střih</button>
-                    <button type="button" class="small" :class="modeClass(item.switch, 'split')" :disabled="!canSwitch(item)" @click="setMode(item.switch, 'split')">Rozdělit podle složek</button>
-                  </span>
-                </template>
-                <a class="button small" :href="patternUrl(item)" x-show="isDone(item)">Otevřít střih</a>
-                <button type="button" class="small" x-show="item.origin === 'split' && !isLocked(item)" @click="unsplit(item)">Vrátit do řádku</button>
-                <button type="button" class="small" x-show="item.merged.length > 0 && !isLocked(item)" @click="unmerge(item)">Zrušit sloučení</button>
-                <button type="button" class="small" x-show="!isLocked(item)" @click="toggleExcluded(item)" x-text="item.excluded ? 'Zahrnout' : 'Vynechat'"></button>
-                <button type="button" class="small primary" x-show="!isDone(item)" :disabled="!canCommit(item)" @click="commitRow(item)" x-text="commitLabel(item)"></button>
-              </div>
-
-              <p class="small" :class="messageClass(item)" x-show="rowMessage(item)" x-text="rowMessage(item)"></p>
-              <template x-for="err in rowErrors(item)" :key="err">
-                <p class="small status-err" x-text="err"></p>
-              </template>
-
-              <div class="row-body">
-                <details class="row-tags">
-                  <summary class="small" x-text="tagsSummary(item)"></summary>
-                  <div class="tag-grid">
-                    {% for kind in tag_kinds %}
-                    <div class="tag-field">
-                      <span class="small muted">{{ kind|tag_kind }}</span>
-                      <span class="chips">
-                        <template x-for="name in item.tags.{{ kind }}" :key="name">
-                          <span class="chip"><span x-text="name"></span><button type="button" class="link" title="Odebrat" :disabled="isLocked(item)" @click="removeRowTag(item, '{{ kind }}', name)">×</button></span>
-                        </template>
-                        <input type="text" class="tag-input" list="dl-{{ kind }}" placeholder="přidat…" aria-label="{{ kind|tag_kind }} – přidat" :disabled="isLocked(item)" @input="pickedRowTag(item, '{{ kind }}', $event)" @change="addRowTag(item, '{{ kind }}', $event)" @keydown.enter.prevent="addRowTag(item, '{{ kind }}', $event)">
-                      </span>
-                    </div>
-                    {% endfor %}
-                  </div>
-                </details>
-
-                <label class="small cover-picker">Náhled:
-                  <select :class="fieldClass(item, 'cover')" :disabled="isLocked(item)" @change="setCover(item, $event)">
-                    <option value="" :selected="!item.cover">bez náhledu</option>
-                    <template x-for="opt in item.cover_options" :key="opt.path">
-                      <option :value="opt.path" :selected="opt.path === item.cover" x-text="opt.name"></option>
-                    </template>
-                  </select>
-                </label>
-
-                <button type="button" class="link small" @click="toggleExpanded(item)" x-text="filesLabel(item)"></button>
-                <table class="import-files" x-show="isExpanded(item)">
-                  <tbody>
-                    <template x-for="f in item.files" :key="f.path">
-                      <tr :class="fileClass(f)">
-                        <td><input type="checkbox" title="Importovat" aria-label="Importovat soubor" :checked="f.import" :disabled="!canTick(item, f)" @change="setImport(f, $event)"></td>
-                        <td>
-                          <span x-text="f.rel"></span>
-                          <span class="small muted" x-text="fileMeta(f)"></span>
-                        </td>
-                        <td>
-                          <select :disabled="!canTick(item, f)" aria-label="Druh souboru" @change="setKind(f, $event)">
-                            <template x-for="k in f.accepted_kinds" :key="k">
-                              <option :value="k" :selected="k === f.kind" x-text="kindLabel(k)"></option>
-                            </template>
-                          </select>
-                        </td>
-                        <td class="small">
-                          <span class="badge" x-show="f.is_cover">náhled</span>
-                          <span class="badge status-warn" x-show="f.duplicate" :title="duplicateTitle(f)" x-text="duplicateText(f)"></span>
-                          <span :class="uploadClass(f)" x-text="uploadStateText(f)"></span>
-                          <button type="button" class="small" x-show="uploadFailed(f)" @click="retryUpload(f)">Zkusit znovu</button>
-                        </td>
-                        <td class="small nowrap">
-                          <button type="button" class="link" x-show="canSplitOut(item, f)" @click="splitOut(f)">Oddělit</button>
-                        </td>
-                      </tr>
-                    </template>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </template>
-
-        </div>
+      {# --- defaults ------------------------------------------------------------------- #}
+      <template x-if="hasPicked()">
+        <details class="panel import-defaults" open>
+          <summary>Štítky pro všechny střihy</summary>
+          <p class="small muted">Přidají se ke každému střihu; u jednotlivých je můžete odebrat.</p>
+          <div class="defaults-grid">
+          {% for kind in tag_kinds %}
+          {{ tag_box(kind, "state.defaults." ~ kind, "addDefault('" ~ kind ~ "', $event)", "pickedDefault('" ~ kind ~ "', $event)", "removeDefault('" ~ kind ~ "', name)") }}
+          {% endfor %}
+          </div>
+        </details>
       </template>
     </div>
 
-    <details class="panel import-skipped" x-show="skipped.length > 0">
-      <summary x-text="skippedText()"></summary>
-      <ul class="small">
-        <template x-for="s in skipped" :key="s.path">
-          <li><span x-text="s.path"></span> – <span class="muted" x-text="s.reason"></span></li>
+    <template x-if="hasPicked()">
+    <div class="import-main">
+      {# --- toolbar --------------------------------------------------------------------- #}
+      <div class="import-toolbar">
+        <div class="import-summary">
+          <strong x-text="summaryText()"></strong>
+          <span class="muted small" role="status" x-text="uploadText()"></span>
+        </div>
+        <label class="check small" x-show="failedCount() > 0 || onlyFailed"><input type="checkbox" :checked="onlyFailed" @change="toggleOnlyFailed"> Jen chybné</label>
+        <button type="button" @click="mergeSelected" x-show="selectedCount() > 0" :disabled="selectedCount() < 2" title="Z vybraných střihů bude jeden" x-text="mergeLabel()"></button>
+        <button type="button" @click="retryAll" x-show="hasRetryable()">Zkusit znovu vše</button>
+        <button type="button" class="primary" @click="commitAll" x-show="!isFinished()" :disabled="!canCommitAll() || isImporting()" x-text="isImporting() ? 'Importuji…' : 'Importovat vše'"></button>
+        <a class="button primary" href="/" x-show="isFinished()">Otevřít knihovnu</a>
+        <progress class="import-progress" max="100" :value="uploadPercent()" x-show="isUploading()" aria-label="Průběh nahrávání"></progress>
+      </div>
+      <p class="status-err" role="alert" x-show="message" x-text="message"></p>
+
+      {# --- patterns, grouped by folder ---------------------------------------------------- #}
+      <div class="import-tree">
+        <template x-for="item in items" :key="item.id">
+          <div :class="itemClass(item)" x-show="itemVisible(item)">
+
+            {# A folder split into several patterns. #}
+            <template x-if="item.type === 'node'">
+              <div class="folder-head">
+                <span class="folder-icon" aria-hidden="true"></span>
+                <strong x-text="nodeTitle(item)"></strong>
+                <span class="muted small" x-text="modeNote(item)"></span>
+                <button type="button" class="small quiet" x-show="canJoin(item)" :disabled="busy" title="Z celé složky bude jeden střih" @click="setMode(item, 'single')">Spojit do jednoho střihu</button>
+              </div>
+            </template>
+
+            <template x-if="item.type === 'row'">
+              <div :class="rowClass(item)">
+                <input type="checkbox" class="row-check" title="Vybrat ke sloučení" :aria-label="'Vybrat ke sloučení: ' + item.name" :checked="isSelected(item)" :disabled="isLocked(item)" @change="toggleSelected(item)">
+                <img class="row-cover" :src="coverUrl(item)" alt="" loading="lazy" @error="thumbFailed">
+                <div class="row-main">
+                  <div class="row-head">
+                    <input type="text" class="row-name" :class="fieldClass(item, 'name')" :value="item.name" :disabled="isLocked(item)" aria-label="Název střihu" @input="setName(item, $event)">
+                    <div class="row-actions">
+                      <span :class="statusClass(item)" x-show="statusText(item)" x-text="statusText(item)"></span>
+                      <button type="button" class="small quiet" x-show="canSplit(item)" :disabled="busy" :title="splitTitle(item)" @click="setMode(item.switch, 'split')">Rozdělit</button>
+                      <button type="button" class="small quiet" x-show="item.origin === 'split' && !isLocked(item)" @click="unsplit(item)">Vrátit zpět</button>
+                      <button type="button" class="small quiet" x-show="item.merged.length > 0 && !isLocked(item)" @click="unmerge(item)">Zrušit sloučení</button>
+                      <button type="button" class="small quiet" x-show="canExclude(item)" @click="toggleExcluded(item)" x-text="item.excluded ? 'Zahrnout' : 'Vynechat'"></button>
+                      <a class="button small" :href="patternUrl(item)" x-show="isDone(item)">Otevřít střih</a>
+                      <button type="button" class="small" x-show="showCommit(item)" :disabled="!canCommit(item)" @click="commitRow(item)" x-text="commitLabel(item)"></button>
+                    </div>
+                  </div>
+
+                  <p class="small" :class="messageClass(item)" x-show="rowMessage(item)" x-text="rowMessage(item)"></p>
+                  <template x-for="err in rowErrors(item)" :key="err">
+                    <p class="small status-err" x-text="err"></p>
+                  </template>
+
+                  <div class="row-line" x-show="!item.excluded && !isDone(item)">
+                    <button type="button" class="small quiet row-toggle" :aria-expanded="isExpanded(item)" @click="toggleExpanded(item)"><span x-text="filesLabel(item)"></span></button>
+                    <template x-for="tag in rowTags(item)" :key="tag.key">
+                      <span class="chip" :class="tagColor(tag.kind, tag.name)" x-text="tag.name"></span>
+                    </template>
+                  </div>
+
+                  <template x-if="isExpanded(item) && !item.excluded && !isDone(item)">
+                    <div class="row-detail">
+                      <div class="row-tags">
+                        {% for kind in tag_kinds %}
+                        {{ tag_box(kind, "item.tags." ~ kind, "addRowTag(item, '" ~ kind ~ "', $event)", "pickedRowTag(item, '" ~ kind ~ "', $event)", "removeRowTag(item, '" ~ kind ~ "', name)", "isLocked(item)") }}
+                        {% endfor %}
+                      </div>
+                      <ul class="import-files">
+                        <template x-for="f in item.files" :key="f.path">
+                          <li :class="fileClass(f)">
+                            <input type="checkbox" title="Importovat soubor" :aria-label="'Importovat ' + f.name" :checked="f.import" :disabled="!canTick(item, f)" @change="setImport(f, $event)">
+                            <div class="import-file-info">
+                              <span class="import-file-name" x-text="f.rel"></span>
+                              <span class="badge" x-show="f.is_cover">náhled</span>
+                              <div class="small muted" x-text="fileMeta(f)"></div>
+                              <div class="small status-warn" x-show="f.duplicate">Už je v knihovně:
+                                <template x-for="dup in f.duplicates" :key="dup.pattern_id"><a :href="'/patterns/' + dup.pattern_id" target="_blank" x-text="dupLabel(dup)"></a></template>
+                              </div>
+                              <div class="small" :class="uploadClass(f)" x-show="uploadStateText(f)">
+                                <span x-text="uploadStateText(f)"></span>
+                                <button type="button" class="small" x-show="uploadFailed(f)" @click="retryUpload(f)">Zkusit znovu</button>
+                              </div>
+                            </div>
+                            <div class="import-file-actions">
+                              <button type="button" class="small quiet" x-show="canBeCover(item, f)" @click="toggleCover(item, f)" x-text="f.is_cover ? 'Zrušit náhled' : 'Použít jako náhled'"></button>
+                              <button type="button" class="small quiet" x-show="canSplitOut(item, f)" title="Ze souboru bude samostatný střih" @click="splitOut(f)">Oddělit</button>
+                              <select x-show="canTick(item, f)" :disabled="!f.import" :aria-label="'Druh souboru ' + f.name" @change="setKind(f, $event)">
+                                <template x-for="k in f.accepted_kinds" :key="k">
+                                  <option :value="k" :selected="k === f.kind" x-text="kindLabel(k)"></option>
+                                </template>
+                              </select>
+                            </div>
+                          </li>
+                        </template>
+                      </ul>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+          </div>
         </template>
-      </ul>
-    </details>
+      </div>
+
+      <details class="import-skipped" x-show="skipped.length > 0">
+        <summary x-text="skippedText()"></summary>
+        <ul class="small">
+          <template x-for="s in skipped" :key="s.path">
+            <li><span x-text="s.path"></span> – <span class="muted" x-text="s.reason"></span></li>
+          </template>
+        </ul>
+      </details>
+    </div>
+    </template>
   </div>
-  </template>
 
   {% for kind in tag_kinds %}
   <datalist id="dl-{{ kind }}">

@@ -11,6 +11,7 @@
   const BACKOFF_MS = [1000, 3000, 9000]; // 3 automatic retries, then "Zkusit znovu"
   const MAX_RECOMMITS = 2; // automatic re-upload + commit after expired uploads
   const REFRESH_DELAY_MS = 250;
+  const PLACEHOLDER = "/static/img/cover-placeholder.svg";
 
   function fold(text) {
     return String(text).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
@@ -77,6 +78,7 @@
     let settleWaiters = [];
     let committing = false;
     const recommits = new Map(); // row key -> number of automatic recommits
+    const tagColors = new Map(); // "<kind>:<folded name>" -> color slug
 
     return {
       kindLabels: {},
@@ -104,6 +106,10 @@
         } catch (e) {
           this.kindLabels = {};
         }
+        const colors = JSON.parse(this.$el.dataset.tagColors || "{}");
+        for (const [kind, names] of Object.entries(colors)) {
+          for (const [name, color] of Object.entries(names)) tagColors.set(kind + ":" + fold(name), color);
+        }
         window.addEventListener("beforeunload", (event) => {
           if (this.hasUnfinishedWork()) {
             event.preventDefault();
@@ -120,8 +126,8 @@
       dragOver() {
         this.dragging = true;
       },
-      dragLeave() {
-        this.dragging = false;
+      dragLeave(event) {
+        if (!event.currentTarget.contains(event.relatedTarget)) this.dragging = false;
       },
       drop(event) {
         this.dragging = false;
@@ -369,7 +375,7 @@
         return !!u && u.state === "failed";
       },
       uploadStateText(f) {
-        if (f.error) return "odmítnuto: " + f.error;
+        if (f.error) return "Odmítnuto: " + f.error;
         if (f.uploaded) return "";
         const u = this.uploadOf(f);
         if (!u) return f.import ? "čeká na nahrání" : "";
@@ -393,27 +399,29 @@
         const waiting = all.filter((u) => ["queued", "uploading", "retrying"].includes(u.state));
         const failed = all.filter((u) => u.state === "failed").length;
         let text = "";
-        if (waiting.length) text = "Nahrává se: " + RW.plural(waiting.length, "soubor", "soubory", "souborů");
+        if (waiting.length) text = "nahrává se " + RW.plural(waiting.length, "soubor", "soubory", "souborů");
         if (failed) text += (text ? ", " : "") + "nenahráno: " + failed;
         return text;
       },
-      rowProgress(row) {
+      isUploading() {
+        return Object.values(this.uploads)
+          .some((u) => ["queued", "uploading", "retrying"].includes(u.state));
+      },
+      uploadPercent() {
+        return this.percentOf(Object.values(this.uploads));
+      },
+      rowPercent(row) {
+        return this.percentOf(row.sources.map((s) => this.uploads[s]).filter(Boolean));
+      },
+      percentOf(uploads) {
         let loaded = 0;
         let total = 0;
-        for (const source of row.sources) {
-          const u = this.uploads[source];
-          if (!u) continue;
+        for (const u of uploads) {
           const size = u.total || 1;
           total += size;
           loaded += u.state === "done" || u.state === "rejected" ? size : Math.min(u.loaded, size);
         }
         return total ? Math.floor((100 * loaded) / total) : 0;
-      },
-      showProgress(row) {
-        return row.sources.some((s) => {
-          const u = this.uploads[s];
-          return u && ["queued", "uploading", "retrying"].includes(u.state);
-        });
       },
 
       // --- edits -----------------------------------------------------------------------------
@@ -441,10 +449,21 @@
         this.fileEdit(f.path).kind = event.target.value;
         this.changed(true);
       },
-      setCover(row, event) {
-        this.rowEdit(row.key).cover = event.target.value;
+      // The cover is one of the row's imported files; "" = no cover, no more suggestions.
+      toggleCover(row, f) {
+        this.rowEdit(row.key).cover = f.is_cover ? "" : f.path;
         this.clearFieldError(row, "cover");
         this.changed(true);
+      },
+      canBeCover(row, f) {
+        return f.can_be_cover && f.import && !this.isLocked(row);
+      },
+      coverUrl(row) {
+        const f = row.files.find((file) => file.is_cover && file.staged_id);
+        return f ? "/uploads/" + f.staged_id + "/thumb.webp?w=160" : PLACEHOLDER;
+      },
+      thumbFailed(event) {
+        if (!event.target.src.endsWith(PLACEHOLDER)) event.target.src = PLACEHOLDER;
       },
       toggleExcluded(row) {
         this.rowEdit(row.key).excluded = !row.excluded;
@@ -459,7 +478,7 @@
         this.changed(true);
       },
       canSplitOut(row, f) {
-        return row.files.length > 1 && !f.placeholder && !this.isLocked(row);
+        return row.files.length > 1 && !f.placeholder && !f.error && !this.isLocked(row);
       },
       unmerge(row) {
         this.state.merges = this.state.merges.filter((m) => m.into !== row.key);
@@ -473,14 +492,14 @@
         else this.selected[row.key] = true;
       },
       selectedCount() {
-        return Object.keys(this.selected).length;
+        return this.rows().filter((r) => this.selected[r.key] && !this.isLocked(r)).length;
       },
       mergeLabel() {
-        const n = this.selectedCount();
-        return n ? "Sloučit vybrané (" + n + ")" : "Sloučit vybrané";
+        return "Sloučit vybrané (" + this.selectedCount() + ")";
       },
       mergeSelected() {
-        const keys = this.rows().map((r) => r.key).filter((k) => this.selected[k]);
+        const keys = this.rows().filter((r) => this.selected[r.key] && !this.isLocked(r))
+          .map((r) => r.key);
         if (keys.length < 2) return;
         this.state.merges.push({ into: keys[0], rows: keys.slice(1) });
         this.selected = {};
@@ -506,8 +525,18 @@
         };
         run();
       },
-      canSwitch(row) {
-        return !!row.switch && !row.switch.pending && !this.isLocked(row) && !this.busy;
+      // Not once a pattern from the folder is imported (or being saved).
+      canJoin(node) {
+        return !this.rows().some((r) => this.isLocked(r) && (r.node + "/").startsWith(node.path + "/"));
+      },
+      canSplit(row) {
+        return !!row.switch && !row.switch.pending && row.files.length > 1 && !row.excluded &&
+          !this.isLocked(row);
+      },
+      splitTitle(row) {
+        return row.switch && row.switch.has_folders
+          ? "Rozdělit podle složek: z každé podsložky bude samostatný střih"
+          : "Z každého souboru bude samostatný střih";
       },
 
       // tags
@@ -564,9 +593,13 @@
         row.tags[kind] = row.tags[kind].filter((n) => n !== name);
         this.changed(false);
       },
-      tagsSummary(row) {
-        const all = TAG_KINDS.flatMap((k) => row.tags[k] || []);
-        return all.length ? "Štítky: " + all.join(", ") : "Štítky: žádné";
+      rowTags(row) {
+        return TAG_KINDS.flatMap((kind) => (row.tags[kind] || [])
+          .map((name) => ({ key: kind + ":" + name, kind, name })));
+      },
+      tagColor(kind, name) {
+        const color = tagColors.get(kind + ":" + fold(name));
+        return color ? "color--" + color : "";
       },
 
       // --- commit ----------------------------------------------------------------------------
@@ -586,6 +619,12 @@
       isLocked(row) {
         const r = this.resultOf(row);
         return this.isDone(row) || (!!r && ["committing", "reuploading"].includes(r.status));
+      },
+      canExclude(row) {
+        return !this.isLocked(row) && (row.excluded || row.status !== "excluded");
+      },
+      showCommit(row) {
+        return !this.isDone(row) && row.status !== "excluded";
       },
       canCommit(row) {
         return row.status === "ready" && !this.isLocked(row);
@@ -673,6 +712,17 @@
       canCommitAll() {
         return this.rows().some((r) => ["ready", "pending"].includes(r.status) && !this.resultOf(r));
       },
+      // "Importovat vše" is at work: something is being saved or still uploading.
+      isImporting() {
+        return this.autoCommit && this.rows().some((r) => !this.isFailed(r) &&
+          (["ready", "pending"].includes(r.status)));
+      },
+      // Every pattern is imported or left out.
+      isFinished() {
+        const rows = this.rows();
+        return rows.some((r) => this.isDone(r)) &&
+          rows.every((r) => ["done", "excluded"].includes(r.status));
+      },
       hasRetryable() {
         return Object.values(this.results).some((r) => ["error", "invalid"].includes(r.status)) ||
           Object.values(this.uploads).some((u) => u.state === "failed");
@@ -705,27 +755,35 @@
         return "import-item indent-" + Math.min(Math.max(item.depth, 0), 8);
       },
       rowClass(row) {
-        let cls = "row-card";
+        let cls = "import-row";
+        if (this.isSelected(row) && !this.isLocked(row)) cls += " selected";
         if (this.isDone(row)) cls += " done";
         else if (this.isFailed(row)) cls += " failed";
-        else if (row.status === "excluded") cls += " excluded";
+        else if (row.excluded) cls += " excluded";
         return cls;
       },
       statusText(row) {
         const r = this.resultOf(row);
-        if (this.isDone(row)) return "importováno";
-        if (r && r.status === "committing") return "ukládám…";
+        if (this.isDone(row)) return "✓ importováno";
+        if (r && r.status === "committing") return "";
         if (r && r.status === "reuploading") return "nahrávám znovu…";
         if (r && r.status === "invalid") return "opravte chyby";
         if (r && r.status === "error") return "selhalo";
-        if (row.status === "excluded") return row.excluded ? "vynecháno" : "vynecháno – žádný soubor k importu";
-        if (row.status === "pending") return "čeká na nahrání";
-        return "připraveno";
+        if (row.status === "excluded") return row.excluded ? "vynecháno" : "vynechá se: " + this.nothingText(row);
+        if (this.isFailed(row)) return "nahrání selhalo";
+        if (row.status === "pending") {
+          const percent = this.rowPercent(row);
+          return percent > 0 && percent < 100 ? "nahrává se " + percent + " %" : "čeká na nahrání";
+        }
+        return ""; // ready: the button says it
+      },
+      nothingText(row) {
+        return row.files.every((f) => f.duplicate) ? "už je v knihovně" : "žádný soubor k importu";
       },
       statusClass(row) {
         const r = this.resultOf(row);
         if (this.isDone(row)) return "small status-ok";
-        if (r && ["error", "invalid"].includes(r.status)) return "small status-err";
+        if ((r && ["error", "invalid"].includes(r.status)) || this.isFailed(row)) return "small status-err";
         return "small muted";
       },
       rowMessage(row) {
@@ -773,8 +831,7 @@
       filesLabel(row) {
         const total = row.files.length;
         const text = RW.plural(total, "soubor", "soubory", "souborů");
-        const extra = row.included_count !== total ? " (importuje se " + row.included_count + ")" : "";
-        return (this.isExpanded(row) ? "▾ " : "▸ ") + text + extra;
+        return row.included_count !== total ? text + ", importuje se " + row.included_count : text;
       },
       fileClass(f) {
         if (f.error) return "file-rejected";
@@ -787,7 +844,7 @@
         if (f.placeholder) return "archiv – obsah se zobrazí po nahrání";
         const parts = [];
         if (f.type_label) parts.push(f.type_label);
-        if (f.page_count) parts.push(f.page_count + " str.");
+        if (f.page_count) parts.push(RW.plural(f.page_count, "strana", "strany", "stran"));
         if (f.paper_size) parts.push(f.paper_size);
         if (f.size_bytes) parts.push(fmtSize(f.size_bytes));
         return parts.join(" · ");
@@ -795,39 +852,30 @@
       kindLabel(kind) {
         return this.kindLabels[kind] || kind;
       },
-      duplicateText(f) {
-        const d = f.duplicates[0];
-        if (!d) return "";
-        return "duplicitní (" + d.pattern_name + (d.in_trash ? ", v koši" : "") + ")";
-      },
-      duplicateTitle(f) {
-        return "Stejný soubor už je ve střihu: " + f.duplicates.map((d) => d.pattern_name).join(", ");
+      dupLabel(dup) {
+        return dup.pattern_name + (dup.in_trash ? " (v koši)" : "");
       },
       nodeTitle(node) {
         const kind = node.kind === "archive" ? " (archiv)" : "";
         return node.name + kind;
       },
-      modeClass(node, mode) {
-        return node.mode === mode ? "primary" : "";
-      },
       modeNote(node) {
-        if (node.pending) return "";
-        if (node.chosen) return "";
-        if (node.kind === "root") return "výchozí pro vybranou složku";
-        return "odhad";
+        return node.chosen || node.kind === "root" ? "" : "rozděleno podle odhadu";
       },
       summaryText() {
         const rows = this.rows();
         const imported = rows.filter((r) => r.status === "done").length;
-        const failed = rows.filter((r) => this.isFailed(r)).length;
-        const left = rows.filter((r) => ["ready", "pending"].includes(r.status)).length - failed;
-        const parts = [
-          RW.plural(rows.length, "řádek", "řádky", "řádků"),
-          RW.plural(imported, "importován", "importovány", "importováno"),
-          RW.plural(failed, "selhal", "selhaly", "selhalo"),
-        ];
-        if (left > 0) parts.push(RW.plural(left, "čeká", "čekají", "čeká"));
-        return parts.join(", ");
+        const failed = this.failedCount();
+        const skipped = rows.filter((r) => r.status === "excluded").length;
+        const parts = [];
+        if (imported) parts.push(RW.plural(imported, "importován", "importovány", "importováno"));
+        if (failed) parts.push(RW.plural(failed, "selhal", "selhaly", "selhalo"));
+        if (skipped) parts.push(RW.plural(skipped, "vynechán", "vynechány", "vynecháno"));
+        const total = RW.plural(rows.length, "střih", "střihy", "střihů");
+        return parts.length ? total + ": " + parts.join(", ") : total;
+      },
+      failedCount() {
+        return this.rows().filter((r) => this.isFailed(r)).length;
       },
       skippedText() {
         return "Přeskočené soubory: " + this.skipped.length;

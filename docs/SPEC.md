@@ -93,7 +93,7 @@ for tints. Covers and colored tags are the only other strong colors. Light theme
 - Header: **Knihovna**, **Koš** and **Nastavení** on the left; **Hromadný import** and **Přidat
   střih** (primary) as buttons on the right.
 - Pages get their final design one by one; the grey explanatory notes (`.wf-note`) are wireframe
-  leftovers and go away with it. Done: library, pattern detail, Add/Edit form.
+  leftovers and go away with it. Done: library, pattern detail, Add/Edit form, bulk import.
 
 ## 4. Data storage
 
@@ -474,7 +474,7 @@ One preview page for every file type:
 
 #### 6.4.1 Kind suggestion
 
-`importer.suggest_kind` (shared by single upload, the bulk-import review table and the CLI)
+`importer.suggest_kind` (shared by single upload, the bulk-import review list and the CLI)
 suggests a kind from the filename and the file type. The first matching rule wins:
 
 | # | Condition | Suggested kind |
@@ -491,7 +491,7 @@ PDF content is not analysed (see Non-goals).
 
 #### 6.4.2 Cover suggestion
 
-`importer.suggest_cover` (shared by Add, the bulk-import review table and the CLI) picks the file to
+`importer.suggest_cover` (shared by Add, the bulk-import review list and the CLI) picks the file to
 use as the cover. The first match wins; "first" means first by name:
 
 1. the first image;
@@ -529,14 +529,14 @@ Ward. (Several files for one pattern are added with the Add form, §6.4.)
   - Every folder below a root is a **node**.
   - Unsupported files and hidden or system files (`.DS_Store`, `._x.pdf`, `Thumbs.db`) are skipped
     and listed.
-  - Each node has a mode: **Jeden střih** (one pattern) or **Rozdělit podle složek** (split).
+  - Each node has a mode: one pattern (**Spojit do jednoho střihu**) or split (**Rozdělit**).
     - *One pattern:* the node becomes one row with all supported files below it, at any depth.
       The pattern name is the folder's name.
     - *Split:* each folder inside the node becomes a child node with its own mode, and
       each loose file directly inside becomes its own row (name = filename without extension).
       Splitting is therefore recursive.
   - Roots start as split, so a picked collection folder works without any clicks. A root folder
-    has the switch too: dropping a single pattern's folder and switching it to *one pattern* makes
+    has the button too: dropping a single pattern's folder and switching it to *one pattern* makes
     one row named after the folder.
 - **Guessed mode** for every other node:
   1. If the node contains only a single folder (and no supported files), look at that folder
@@ -560,25 +560,35 @@ Ward. (Several files for one pattern are added with the Add form, §6.4.)
 
   Manual merges and file split-outs (below) don't fit the tree: switching a node clears those
   inside its subtree, after a warning if there are any.
-- **Flow:** grouping needs only the paths, so the review table appears right away. The page sends
+- **Flow:** grouping needs only the paths, so the review list appears right away. The page sends
   the paths to `POST /import/proposal` and gets the proposed tree and the list of files to upload;
   it then uploads the files one by one via `POST /uploads` in the background while the user reviews.
   Each row shows its upload progress. An archive appears as one pending row until it's uploaded and
   unpacked; then its contents and guessed mode are filled in. Duplicate markers appear once a
   file's hash is known. A row can be committed once all its files are uploaded; commit posts one
   row per `POST /import` request (each saved in its own transaction).
-- **Defaults for all rows:** fields above the table for garment types, audiences, fabrics and tags
+- **Layout:** at first only the drop area. Once files are picked: a side column with the drop area
+  (made small) and the defaults; next to it the list of patterns with a toolbar that stays visible
+  while scrolling. On narrow screens the side column is above the list. Files can be dropped anywhere
+  on the page.
+- **Defaults for all rows** (**Štítky pro všechny střihy**): garment types, audiences, fabrics and tags
   that are added to every row (like the CLI options below); each row can still be edited.
-- **Review table** (Alpine.js), one row per proposed pattern, grouped and indented by the tree:
-  - each node shows its folder name and the **Jeden střih / Rozdělit podle složek** switch;
-  - editable name, garment types, audiences, fabrics and tags;
-  - an expandable file list with a kind selector (pre-filled by §6.4.1) and an **import** checkbox
-    per file. Duplicate files (by hash) start unticked and marked. A row with no ticked files is
-    excluded;
-  - a **cover picker** listing the row's ticked PDFs and images plus "no cover", pre-filled by
-    §6.4.2 from the ticked files. The cover is always one of the imported files (§5.6): when its
-    file is unticked, the next suggestion takes its place;
-  - actions to merge rows, split a file out into its own row, or exclude a row.
+- **Review list** (Alpine.js), one compact row per proposed pattern, grouped and indented by the tree:
+  - a split folder is a heading with its name and **Spojit do jednoho střihu** (one pattern); not
+    offered once a pattern from it is imported;
+  - a row shows its cover, the name (editable in place), the number of files and the tags; actions
+    **Rozdělit** (split: by subfolders, or into single files), **Vynechat** (exclude) and
+    **Importovat**. A status is shown only when there's something to say (uploading, failed,
+    imported, left out); imported and excluded rows shrink to one line;
+  - the number of files opens the details: garment types, audiences, fabrics and tags, and the file
+    list with an **import** checkbox and a kind selector (pre-filled by §6.4.1) per file. Duplicate
+    files (by hash) start unticked, with a link to the pattern that has them. A row with no ticked
+    files is excluded;
+  - **cover:** suggested by §6.4.2 from the ticked files; **Použít jako náhled** / **Zrušit náhled**
+    on a file changes it, as in the form (§6.6). The cover is always one of the imported files
+    (§5.6): when its file is unticked, the next suggestion takes its place;
+  - rows ticked with the checkbox in front are merged with **Sloučit vybrané** (undo: **Zrušit
+    sloučení**); **Oddělit** on a file makes it a row of its own (undo: **Vrátit zpět**).
 
   Sizes aren't edited here; they're filled in later via Edit.
 - **Commit** imports the patterns one at a time and shows per-row results; successful rows link to
@@ -607,7 +617,7 @@ Ward. (Several files for one pattern are added with the Add form, §6.4.)
     `--single .` imports the whole root folder as one pattern;
   - `--no-cover`;
   - `--allow-duplicates`: import files whose hash already exists (skipped by default, like the
-    unticked duplicates in the review table);
+    unticked duplicates in the review list);
   - `--garment-type`, `--audience`, `--fabric` and `--tag` defaults (values matched against tag
     names and slugs; unknown values are created).
 
@@ -716,7 +726,7 @@ referenced sections.
 ### 7.2 Moving an existing collection in
 
 1. Drop the collection folder or archive on the import page (§6.5).
-2. Check the guessed grouping and fix it with the **Jeden střih / Rozdělit podle složek** switch;
+2. Check the guessed grouping and fix it with **Rozdělit** and **Spojit do jednoho střihu**;
    set defaults for all rows (e.g. audience "Ženy").
 3. Check kinds and covers per row, commit, retry failed rows.
 4. For a large collection on the server machine: `robeward import --dry-run`, adjust with
@@ -944,7 +954,7 @@ internet access and stitched PDFs flow back into the library.
   generated fixture data. The scenarios are written in `docs/E2E.md`, complete enough to follow
   without guessing: each lists its preconditions and fixture data, numbered steps naming the exact
   UI elements (Czech labels) and the expected result after each step. They cover the workflows in
-  §7, including the bulk-import review table, the editors and the Pattern Projector hand-off.
+  §7, including the bulk-import review list, the editors and the Pattern Projector hand-off.
 
 ## 13. Milestones
 
@@ -956,15 +966,15 @@ internet access and stitched PDFs flow back into the library.
 4. **Library:** grid, covers, search (FTS), filters including size, sort, favorites, multi-select.
 5. **Preview:** thumbnails, pdf.js viewer, image and text preview.
 6. **List management** and **trash**.
-7. **Bulk import:** UI review table and CLI.
+7. **Bulk import:** UI review list and CLI.
 8. **Pattern Projector:** build script with the patches, local hosting, hand-off, saving stitched
    PDFs back, offline audit.
 9. **Polish:** tablet layout, `check`/`thumbs`/`reindex` commands, no-egress, README.
 
 ## 14. Open items (TODO)
 
-- **Layout of the app:** the library, pattern detail and Add/Edit form are done (§3.1, §6.1, §6.2, §6.6);
-  import, settings, trash and preview still have the wireframe layout.
+- **Layout of the app:** the library, pattern detail, Add/Edit form and bulk import are done (§3.1, §6.1,
+  §6.2, §6.5, §6.6); settings, trash and preview still have the wireframe layout.
 - **End-to-end scenarios:** write `docs/E2E.md` (§12) once the layout is settled, since the steps
   name concrete UI elements.
 - **Bulk tag picker in the library:** the multi-select action bar has a **Štítky…** panel listing

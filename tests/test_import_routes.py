@@ -23,12 +23,16 @@ def rows(data):
 
 
 def test_page_renders(client, conn):
+    conn.execute("UPDATE tags SET color_id = (SELECT id FROM colors WHERE slug = 'blue') "
+                 "WHERE name = 'Šaty'")
     resp = client.get("/import")
     assert resp.status_code == 200
     html = resp.text
     assert 'x-data="bulkImport"' in html and "/static/js/import.js" in html
-    assert "webkitdirectory" in html and "Výchozí hodnoty pro všechny řádky" in html
-    assert "Jeden střih" in html and "Rozdělit podle složek" in html
+    assert "webkitdirectory" in html and "Štítky pro všechny střihy" in html
+    assert "Spojit do jednoho střihu" in html and "Použít jako náhled" in html
+    assert "\\u0160aty&#34;: &#34;blue&#34;" in html  # tag colors for the chips
+    assert "wf-note" not in html
     assert '<option value="Šaty">' in html  # tag suggestions
     assert "style=" not in html and "hx-on" not in html
     assert client.get("/static/js/import.js").status_code == 200

@@ -27,13 +27,14 @@ _COMMIT_STATUS = {
 
 @router.get("/import", response_class=HTMLResponse)
 def import_page(request: Request, conn: DbConn) -> HTMLResponse:
-    tag_options = {kind: [t["name"] for t in tags_model.list_tags(conn, kind)]
-                   for kind in importer.TAG_KINDS}
+    tags = {kind: tags_model.list_tags(conn, kind) for kind in importer.TAG_KINDS}
     kind_labels = {k: filetypes.KIND_LABELS[k] for k in filetypes.FILE_KINDS}
     return render(request, "import/page.html", {
         "section": "import",
         "tag_kinds": importer.TAG_KINDS,
-        "tag_options": tag_options,
+        "tag_options": {kind: [t["name"] for t in items] for kind, items in tags.items()},
+        "tag_colors": {kind: {t["name"]: t["color"] for t in items if t["color"]}
+                       for kind, items in tags.items()},
         "kind_labels": kind_labels,
     })
 
