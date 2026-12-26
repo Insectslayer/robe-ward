@@ -338,7 +338,7 @@ def test_detail_page(client, conn, config):
     assert f'class="button small" href="/projector/cs/calibrate?file={guide["id"]}"' in text
     assert f'calibrate?file={files["hotovo.png"]["id"]}' not in text
     cover = patterns.detail(conn, pid)["cover"]
-    assert f'/files/{cover["id"]}/raw' not in text  # the cover isn't in the files table
+    assert f'/files/{cover["id"]}/raw' not in text  # the cover isn't in the files list
     assert "3\xa0soubory" in text
     assert client.get("/patterns/999", headers=HTML).status_code == 404
 
@@ -348,12 +348,14 @@ def test_detail_files_sort(client, conn, config):
 
     def order(sort):
         text = client.get(f"/patterns/{pid}?sort={sort}", headers=HTML).text
-        table = text[text.index('<table class="files">'):]
-        return re.findall(r'<a href="/files/\d+/preview">([^<]+)</a>', table)
+        return re.findall(r'<a class="file-name" href="/files/\d+/preview">([^<]+)</a>', text)
 
     assert order("kind") == ["Ella návod.pdf", "Ella A0.pdf", "hotovo.png"]
     assert order("name") == ["Ella A0.pdf", "Ella návod.pdf", "hotovo.png"]
     assert order("bogus") == order("kind")
+    by_kind = client.get(f"/patterns/{pid}", headers=HTML).text
+    assert re.findall(r'<li class="file-group"><h3>([^<]+)</h3>', by_kind) == [
+        "Návod", "Střih", "Ostatní"]
 
 
 def test_quick_notes(client, conn, config):

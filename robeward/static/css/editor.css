@@ -5,6 +5,7 @@
 [x-cloak] { display: none !important; }
 
 /* --- bar: toolbar + mode switch --------------------------------------------------------------- */
+.md-editor { overflow: hidden; }
 .md-editor .editor-bar { align-items: center; gap: .25rem; }
 .md-editor .editor-tools { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
 .md-editor .editor-btn {
@@ -20,7 +21,8 @@
 /* --- rich surface ----------------------------------------------------------------------------- */
 .editor-rich { min-height: 9rem; cursor: text; background: #fff; }
 .editor-rich .milkdown, .editor-rich .editor-surface { min-height: inherit; }
-.editor-surface { padding: .6rem .7rem; outline: none; overflow-wrap: break-word; }
+/* Milkdown gives the surface the class "editor" too: no second frame. */
+.editor-surface { border: 0; border-radius: 0; padding: .6rem .7rem; outline: none; overflow-wrap: break-word; }
 .editor-surface > :first-child { margin-top: 0; }
 .editor-surface > :last-child { margin-bottom: 0; }
 .editor-surface p { margin: 0 0 .6rem; }

@@ -4,6 +4,7 @@
 {% block title %}{{ pattern.name }}{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/css/pattern.css?v={{ version }}">{% endblock %}
 
+{% block main_class %}main--detail{% endblock %}
 {% block content %}
 {% if in_trash %}
 <div class="banner trash-banner" role="status">
@@ -23,71 +24,69 @@
 </div>
 {% endif %}
 
-<header class="detail-head">
-  <a class="detail-cover" {% if cover %}href="/files/{{ cover.id }}/preview"{% endif %}>
-    <img src="/patterns/{{ pid }}/cover.webp?w=640" alt="{% if cover %}Náhled střihu{% else %}Bez náhledu{% endif %}">
-  </a>
-  <div class="detail-title">
-    <div class="title-row">
-      <h1>{{ pattern.name }}</h1>
-      {% if not in_trash %}{% with is_favorite = pattern.is_favorite %}{% include "partials/favorite_button.html" %}{% endwith %}{% endif %}
-      {% if pattern.is_made %}<span class="badge made">✓ Ušito</span>{% endif %}
-      {% if in_trash %}<span class="badge">v koši</span>{% endif %}
-    </div>
-    {{ chip_list(tags.garment_type, "Typ oděvu") }}
-    {{ chip_list(tags.audience, "Pro koho") }}
-    {{ chip_list(tags.general, "Štítky") }}
-    {% if size_summary %}<p class="size-summary">Velikosti: <strong>{{ size_summary }}</strong></p>{% endif %}
-    <div class="toolbar">
-      {% if not in_trash %}<a class="button primary" href="/patterns/{{ pid }}/edit">Upravit</a>{% endif %}
-      {% if files or cover %}<a class="button" href="/patterns/{{ pid }}/files.zip" download>Stáhnout vše (ZIP)</a>{% endif %}
-      {% if not in_trash %}
-      <form method="post" action="/patterns/{{ pid }}/delete" class="inline">
-        <button type="submit" class="danger">Smazat</button>
-      </form>
-      {% endif %}
-    </div>
-    <p class="small muted">Přidáno {{ pattern.created_at | date }}{% if pattern.updated_at != pattern.created_at %} · upraveno {{ pattern.updated_at | datetime }}{% endif %}</p>
-    {% if not in_trash %}<p class="wf-note">Smazat přesune střih do koše bez potvrzení; v knihovně pak zpráva nabídne „Vrátit zpět“.</p>{% endif %}
-  </div>
-</header>
+<div class="detail">
+  {# First in the document for the heading order; the grid shows it right of the cover. #}
+  <div class="detail-main">
+    <header class="detail-head">
+      <div class="title-row">
+        <h1>{{ pattern.name }}</h1>
+        {% if not in_trash %}{% with is_favorite = pattern.is_favorite %}{% include "partials/favorite_button.html" %}{% endwith %}{% endif %}
+        {% if pattern.is_made %}<span class="badge made">✓ Ušito</span>{% endif %}
+      </div>
+      {{ chip_list(tags.garment_type + tags.audience + tags.general) }}
+      {% if size_summary %}<p>Velikosti <strong>{{ size_summary }}</strong></p>{% endif %}
+      <div class="toolbar detail-actions">
+        {% if not in_trash %}<a class="button primary" href="/patterns/{{ pid }}/edit">Upravit</a>{% endif %}
+        {% if files or cover %}<a class="button" href="/patterns/{{ pid }}/files.zip" title="Všechny soubory střihu v jednom archivu ZIP" download>Stáhnout vše</a>{% endif %}
+        {% if not in_trash %}
+        <form method="post" action="/patterns/{{ pid }}/delete" class="right">
+          <button type="submit" class="danger" title="Přesune střih do koše, odkud jde obnovit">Smazat</button>
+        </form>
+        {% endif %}
+      </div>
+    </header>
 
-<div class="detail-cols">
-  <aside class="stack">
-    <section class="panel">
-      <h2>Velikosti</h2>
-      {% for group in sizes %}
-      <h3>{{ group.kind }}</h3>
-      <div class="chips">{% for s in group.sizes %}{{ chip(s.label, s.color) }}{% endfor %}</div>
-      {% else %}
-      <p class="muted">Velikosti nejsou vyplněné.</p>
-      {% endfor %}
-    </section>
-
-    <section class="panel">
-      <h2>Materiály</h2>
-      {% if tags.fabric %}
-      <h3>Doporučené látky</h3>
-      <div class="chips">{% for t in tags.fabric %}{{ chip(t.name, t.color) }}{% endfor %}</div>
-      {% endif %}
-      {% if pattern.fabric_notes %}
-      <h3>Spotřeba a poznámky</h3>
-      <div class="markdown">{{ pattern.fabric_notes | markdown }}</div>
-      {% endif %}
-      {% if pattern.hardware %}
-      <h3>Galanterie</h3>
-      <p class="pre-line">{{ pattern.hardware }}</p>
-      {% endif %}
-      {% if not (tags.fabric or pattern.fabric_notes or pattern.hardware) %}
-      <p class="muted">Materiály nejsou vyplněné.</p>
-      {% endif %}
-    </section>
-  </aside>
-
-  <div class="stack">
-    {% include "patterns/_files_table.html" %}
+    {% include "patterns/_files_list.html" %}
     {% include "partials/pattern_notes.html" %}
   </div>
+
+  <aside class="detail-side" aria-label="Údaje o střihu">
+    <a class="detail-cover" {% if cover %}href="/files/{{ cover.id }}/preview"{% endif %}>
+      <img src="/patterns/{{ pid }}/cover.webp?w=640" alt="{% if cover %}Náhled střihu{% else %}Bez náhledu{% endif %}">
+    </a>
+    <div class="detail-info">
+      <section>
+        <h2>Velikosti</h2>
+        {% for group in sizes %}
+        <h3>{{ group.kind }}</h3>
+        <div class="chips">{% for s in group.sizes %}{{ chip(s.label, s.color) }}{% endfor %}</div>
+        {% else %}
+        <p class="muted">Nevyplněno.</p>
+        {% endfor %}
+      </section>
+
+      <section>
+        <h2>Materiály</h2>
+        {% if tags.fabric %}
+        <h3>Doporučené látky</h3>
+        <div class="chips">{% for t in tags.fabric %}{{ chip(t.name, t.color) }}{% endfor %}</div>
+        {% endif %}
+        {% if pattern.fabric_notes %}
+        <h3>Spotřeba a poznámky</h3>
+        <div class="markdown">{{ pattern.fabric_notes | markdown }}</div>
+        {% endif %}
+        {% if pattern.hardware %}
+        <h3>Galanterie</h3>
+        <p class="pre-line">{{ pattern.hardware }}</p>
+        {% endif %}
+        {% if not (tags.fabric or pattern.fabric_notes or pattern.hardware) %}
+        <p class="muted">Nevyplněno.</p>
+        {% endif %}
+      </section>
+
+      <p class="small muted">Přidáno {{ pattern.created_at | date }}{% if pattern.updated_at != pattern.created_at %}<br>Upraveno {{ pattern.updated_at | datetime }}{% endif %}</p>
+    </div>
+  </aside>
 </div>
 {% endblock %}
 

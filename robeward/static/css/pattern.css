@@ -14,25 +14,57 @@
 .errors.conflict { color: var(--fg); background: var(--danger-soft); }
 
 /* --- detail ----------------------------------------------------------------------------------- */
-.detail-head { display: grid; grid-template-columns: 220px 1fr; gap: 1.2rem; align-items: start; margin-bottom: 1.2rem; }
-.detail-cover { display: block; aspect-ratio: 3 / 4; background: var(--panel); border: 1px solid var(--line);
+.main--detail { max-width: 1240px; }
+.detail { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 2rem; align-items: start; }
+.detail-main { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 1.4rem; min-width: 0; }
+.detail-side { grid-column: 1; grid-row: 1; }
+.detail-head { display: flex; flex-direction: column; gap: .7rem; min-width: 0; }
+.detail-head h1, .detail-head p { margin: 0; }
+.detail-head h1 { font-size: 1.9rem; overflow-wrap: anywhere; }
+.title-row { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.detail-head .chip { font-size: .87rem; padding: .1rem .65rem; }
+.detail-actions { margin-top: .3rem; }
+
+.detail-cover { display: block; position: relative; aspect-ratio: 3 / 4; background: var(--panel);
   border-radius: var(--radius); overflow: hidden; }
+.detail-cover::after { content: ""; position: absolute; inset: 0; border: 1px solid rgba(31, 36, 48, .1); border-radius: inherit; }
 .detail-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.detail-title { display: flex; flex-direction: column; gap: .5rem; }
-.detail-title .title-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
-.detail-title h1 { margin: 0; }
-.detail-title p { margin: 0; }
-.chips-label { font-size: .82rem; color: var(--muted); margin-right: .2rem; align-self: center; }
-.detail-cols { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 1.2rem; align-items: start; }
-.sort-toggle a { padding: .1rem .35rem; border-radius: var(--radius); }
-.sort-toggle a[aria-current="true"] { background: var(--accent); color: #fff; text-decoration: none; }
-.files .actions { display: flex; gap: .3rem; flex-wrap: wrap; }
-@media (max-width: 900px) {
-  .detail-cols { grid-template-columns: 1fr; }
+
+.detail-info section { padding: 1.1rem 0; border-bottom: 1px solid var(--line); }
+.detail-info h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.detail-info h3 { margin: .8rem 0 .3rem; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.detail-info h2 + h3 { margin-top: 0; }
+.detail-info p { margin: 0; }
+.detail-info > p { padding-top: 1rem; }
+
+.sort-toggle { color: var(--muted); }
+.sort-toggle a { padding: .2rem .5rem; border-radius: var(--radius-small); }
+.sort-toggle a[aria-current="true"] { background: var(--accent-soft); color: var(--accent-hover); font-weight: 600; text-decoration: none; }
+
+.file-list { list-style: none; margin: 0; padding: 0; }
+.file-group h3 { margin: 1.1rem 0 .1rem; font-size: .85rem; color: var(--muted); }
+.file-group:first-child h3 { margin-top: .7rem; }
+.file-item { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 0; border-top: 1px solid var(--line); }
+.file-group + .file-item, .file-item:first-child { border-top: 0; }
+.file-info { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.file-name { font-weight: 600; text-decoration: none; }
+.file-name:hover { text-decoration: underline; }
+.file-buttons { display: flex; flex-wrap: wrap; gap: .35rem; }
+
+.detail .markdown:not(.editor-surface) { max-width: 46rem; overflow-wrap: anywhere; }
+
+@media (max-width: 1000px) {
+  .detail { grid-template-columns: 230px minmax(0, 1fr); gap: 1.5rem; }
+  .file-info { flex-basis: 100%; }  /* buttons below the name in every row */
 }
-@media (max-width: 600px) {
-  .detail-head { grid-template-columns: 1fr; }
-  .detail-cover { max-width: 260px; }
+/* Phones: a small cover beside the title, then files and notes, then sizes and materials. */
+@media (max-width: 700px) {
+  .detail { grid-template-columns: 104px minmax(0, 1fr); gap: 1.2rem 1rem; }
+  .detail-main, .detail-side { display: contents; }
+  .detail-cover { grid-column: 1; grid-row: 1; }
+  .detail-head { grid-column: 2; grid-row: 1; }
+  .detail-head h1 { font-size: 1.5rem; }
+  .detail-main > .panel, .detail-info { grid-column: 1 / -1; }
 }
 
 /* --- trash ------------------------------------------------------------------------------------ */
