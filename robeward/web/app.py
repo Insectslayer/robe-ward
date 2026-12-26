@@ -1,5 +1,6 @@
 """FastAPI application factory."""
 
+import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -42,6 +43,11 @@ def create_app(config: Config) -> FastAPI:
     async def lifespan(app: FastAPI):
         maintenance.startup(config)
         yield
+
+    # On Windows the registry can map these to text/plain; with nosniff, browsers then refuse
+    # to run the scripts.
+    for ext in (".js", ".mjs"):
+        mimetypes.add_type("text/javascript", ext)
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.config = config

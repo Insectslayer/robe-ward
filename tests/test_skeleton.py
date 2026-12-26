@@ -1,11 +1,14 @@
 import json
+import mimetypes
 import re
 import sqlite3
 
 import pytest
+from fastapi.testclient import TestClient
 
 from robeward import czech, db, storage
 from robeward.config import ConfigError, load_config
+from robeward.web.app import create_app
 from robeward.web.render import fmt_date, fmt_filesize, fmt_num, plural
 
 
@@ -166,3 +169,14 @@ def test_static_files_are_revalidated(client):
     assert first.headers["cache-control"] == "no-cache"
     again = client.get("/static/css/app.css", headers={"if-none-match": first.headers["etag"]})
     assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"
+
+
+def test_scripts_are_javascript_despite_system_types(config):
+    """The Windows registry can map .js to text/plain, which nosniff would block."""
+    for ext in (".js", ".mjs"):
+        mimetypes.add_type("text/plain", ext)
+    with TestClient(create_app(config), base_url="http://localhost") as client:
+        for path in ("js/app.js", "vendor/pdfjs/pdf.min.mjs"):
+            resp = client.get(f"/static/{path}")
+            assert resp.status_code == 200
+            assert resp.headers["content-type"].startswith("text/javascript"), path
